@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { PageProps } from "./$types";
     import BookCover from "$lib/BookCover.svelte";
+    import ThemeToggle from "$lib/ThemeToggle.svelte";
     import { goto } from "$app/navigation";
 
     let { data }: PageProps = $props();
@@ -81,6 +82,7 @@
                         <span class="stat-l">pages</span>
                     </div>
                 </div>
+                <ThemeToggle />
             </div>
             <div class="goal-row">
                 <div class="goal-track">
@@ -479,7 +481,7 @@
         gap: 7px;
         padding: 9px 18px;
         background: var(--accent);
-        color: #fff;
+        color: var(--on-accent);
         border-radius: var(--r-sm);
         font-weight: 600;
         font-size: 0.875rem;
@@ -787,7 +789,7 @@
         height: 18px;
         border-radius: 50%;
         background: var(--green);
-        color: #fff;
+        color: var(--on-accent);
         display: flex;
         align-items: center;
         justify-content: center;
