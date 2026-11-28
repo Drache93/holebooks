@@ -1,5 +1,5 @@
 diff --git a/node_modules/sveltekit-adapter-bare/files/index.js b/node_modules/sveltekit-adapter-bare/files/index.js
-index a77eb65..7ba9fb7 100644
+index a77eb65..817334a 100644
 --- a/node_modules/sveltekit-adapter-bare/files/index.js
 +++ b/node_modules/sveltekit-adapter-bare/files/index.js
 @@ -1,9 +1,11 @@
@@ -7,7 +7,8 @@ index a77eb65..7ba9fb7 100644
  import http from 'bare-http1'
  import process from 'bare-process'
  import { webcrypto } from 'bare-crypto'
- import { Window, WebView } from 'bare-native'
+-import { Window, WebView } from 'bare-native'
++import { Window, WebView, View } from 'bare-native'
  import { command, flag } from 'paparam'
  import { handler } from 'HANDLER'
 +import { listenForBack, serveBack, closeBack } from './lib/back.js'
@@ -63,7 +64,7 @@ index a77eb65..7ba9fb7 100644
    // Closing the native window handle lets the AppKit/GTK event loop exit cleanly
    try {
      win?._native?.close()
-@@ -54,20 +68,29 @@ async function shutdown() {
+@@ -54,20 +68,36 @@ async function shutdown() {
    process.exit(0)
  }
  
@@ -85,13 +86,21 @@ index a77eb65..7ba9fb7 100644
 +  // bare-native 0.3: the page is a property, and the window is shown.
    win = new Window(width, height)
    const webView = new WebView()
-+  webView.style = { flex: 1 }
-+  webView.inspectable = inspectable
-   win.content(webView)
+-  win.content(webView)
 -  webView.loadURL(`http://localhost:${port}`)
 -  if (inspectable) webView.inspectable(true)
++  webView.style = { flex: 1 }
++  webView.inspectable = inspectable
++  // The window's content is a plain view holding the web view: on macOS,
++  // bare-native 0.3.8 reads safe-area insets from the content view, which a
++  // WebKit web view doesn't have, and throws before the window is shown.
++  const root = new View()
++  root.style = { flex: 1 }
++  root.appendChild(webView)
++  win.content(root)
 +  webView.url = `http://localhost:${port}`
 +  win.show()
++  console.log('window shown')
  
    // AppKitWindow (macOS) emits 'will-close' when the user clicks the red X.
    // Without this the process keeps running after the window is gone.
@@ -147,14 +156,14 @@ index 0000000..707a481
 +}
 diff --git a/node_modules/sveltekit-adapter-bare/files/lib/crash.js b/node_modules/sveltekit-adapter-bare/files/lib/crash.js
 new file mode 100644
-index 0000000..ebc522f
+index 0000000..f2082bf
 --- /dev/null
 +++ b/node_modules/sveltekit-adapter-bare/files/lib/crash.js
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,40 @@
 +// Shows an error that would otherwise close the app, so it can be read on the
 +// device (and screenshotted). Imported first, so it also catches a module that
 +// fails to load. Kept to the fewest moving parts, since the UI may be what failed.
-+import { Window, WebView } from 'bare-native'
++import { Window, WebView, View } from 'bare-native'
 +
 +let shown = null
 +
@@ -170,7 +179,10 @@ index 0000000..ebc522f
 +      const win = new Window(800, 600)
 +      const view = new WebView()
 +      view.style = { flex: 1 }
-+      win.content(view)
++      const root = new View()
++      root.style = { flex: 1 }
++      root.appendChild(view)
++      win.content(root)
 +      win.show()
 +      shown = { view, text: '' }
 +    }

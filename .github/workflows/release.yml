@@ -127,6 +127,9 @@ jobs:
       - run: npm ci
       - run: npm pkg set version="$VERSION"
       - run: scripts/build-macos.sh
+      # Fails unless the app opens its window, so a release that shows only a
+      # Dock icon is never published.
+      - run: sh scripts/desktop-smoke.sh out/holebooks-darwin-arm64/*.app
       - name: Upload
         run: |
           mv out/holebooks-macos.zip "out/holebooks-v$VERSION-macos.zip"
