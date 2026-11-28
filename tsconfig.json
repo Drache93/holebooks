@@ -22,6 +22,8 @@
     "../src/service-worker/**/*.d.ts",
     "../git-remote-punch-transport/**",
     "spec",
+    // Its own package, with its own dependencies.
+    "tests/device",
   ],
   // Path aliases are handled by https://svelte.dev/docs/kit/configuration#alias
   // except $lib which is handled by https://svelte.dev/docs/kit/configuration#files
