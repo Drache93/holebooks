@@ -10,7 +10,7 @@ const BURST = 100
 // What changed, as the app says it, pushed to the page as it happens (server
 // sent events): `library`, `covers`, `devices`, and `backup` carrying the
 // folder copy's and zip's progress. Nothing is polled.
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ locals, request }) => {
 	await locals.app?.ready()
 	const app = locals.app!
 	let stop = noop
@@ -32,6 +32,8 @@ export const GET: RequestHandler = async ({ locals }) => {
 				app.off('changed', onchanged)
 				if (timer !== null) clearTimeout(timer)
 			}
+			// The page went away (the adapter aborts the request then).
+			request.signal.addEventListener('abort', () => stop())
 			// Opens the stream at once, so the page knows it's listening.
 			controller.enqueue(b4a.from(': listening\n\n'))
 		},

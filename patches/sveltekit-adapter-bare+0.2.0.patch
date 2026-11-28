@@ -1,8 +1,33 @@
 diff --git a/node_modules/sveltekit-adapter-bare/files/handler.js b/node_modules/sveltekit-adapter-bare/files/handler.js
-index b539a38..d402ff6 100644
+index b539a38..bd6db5c 100644
 --- a/node_modules/sveltekit-adapter-bare/files/handler.js
 +++ b/node_modules/sveltekit-adapter-bare/files/handler.js
-@@ -188,6 +188,9 @@ const ssr = async (/** @type {any} */ req, /** @type {any} */ res) => {
+@@ -1,5 +1,6 @@
+ import process from 'bare-process'
+ import Request from 'bare-fetch/request'
++import abort from 'bare-abort-controller'
+ import { ReadableStream } from 'bare-stream/web'
+ 
+ // Platform-specific asset reader. Resolved via the `imports` map in
+@@ -152,11 +153,17 @@ function get_body(req) {
+ const ssr = async (/** @type {any} */ req, /** @type {any} */ res) => {
+   const base_url = `http://${req.headers['host'] ?? 'localhost'}`
+ 
++  // Aborted when the page goes away, as request.signal is in SvelteKit on
++  // Node: an event stream listens for it to stop.
++  const controller = new abort.AbortController()
++  res.on('close', () => controller.abort())
++
+   let request
+   try {
+     request = new Request(base_url + req.url, {
+       method: req.method,
+       headers: req.headers,
++      signal: controller.signal,
+       body: req.method === 'GET' || req.method === 'HEAD' ? undefined : get_body(req)
+     })
+   } catch (e) {
+@@ -188,6 +195,9 @@ const ssr = async (/** @type {any} */ req, /** @type {any} */ res) => {
  
    if (response.body) {
      const reader = response.body.getReader()

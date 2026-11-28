@@ -238,7 +238,9 @@ test('an edit on one device is pushed to the other’s open pages, without polli
 	await link(phone, laptop)
 
 	// The laptop's open page, listening.
-	const res = await GET({ locals: { app: laptop } } as never)
+	const abort = new AbortController()
+	const request = new Request('http://holebooks.test/api/events', { signal: abort.signal })
+	const res = await GET({ locals: { app: laptop }, request } as never)
 	expect(res.headers.get('content-type')).toBe('text/event-stream')
 	const reader = res.body!.getReader()
 	let heard = ''
@@ -252,10 +254,11 @@ test('an edit on one device is pushed to the other’s open pages, without polli
 	const shelf = (await load({ locals: { app: laptop }, url: new URL('http://holebooks.test/') } as never)) as { planned: { title: string }[] }
 	expect(shelf.planned.map((b) => b.title)).toContain('From the phone')
 
-	// A closed page stops listening.
+	// A page that goes away stops listening.
 	const listening = laptop.listenerCount('changed')
-	await reader.cancel()
+	abort.abort()
 	expect(laptop.listenerCount('changed')).toBe(listening - 1)
+	await reader.cancel()
 
 	await laptop.close()
 	await phone.close()
