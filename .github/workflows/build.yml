@@ -45,6 +45,7 @@ jobs:
   emulator:
     runs-on: ubuntu-latest
     name: Launch on Android emulator
+    timeout-minutes: 30
     # Builds the app for x86_64 and opens it in an emulator: fails if it
     # crashes or never starts. The logcat and a screenshot are uploaded.
     steps:
