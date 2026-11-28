@@ -1,8 +1,13 @@
 diff --git a/node_modules/sveltekit-adapter-bare/files/index.js b/node_modules/sveltekit-adapter-bare/files/index.js
-index a77eb65..9bf98e3 100644
+index a77eb65..c38a2b1 100644
 --- a/node_modules/sveltekit-adapter-bare/files/index.js
 +++ b/node_modules/sveltekit-adapter-bare/files/index.js
-@@ -63,11 +63,14 @@ server.listen(requested_port, host, () => {
+@@ -1,3 +1,4 @@
++import './lib/crash.js'
+ import http from 'bare-http1'
+ import process from 'bare-process'
+ import { webcrypto } from 'bare-crypto'
+@@ -63,11 +64,14 @@ server.listen(requested_port, host, () => {
    const { port } = server.address()
    console.log(`Listening on http://${host}:${port}`)
  
@@ -19,6 +24,49 @@ index a77eb65..9bf98e3 100644
  
    // AppKitWindow (macOS) emits 'will-close' when the user clicks the red X.
    // Without this the process keeps running after the window is gone.
+diff --git a/node_modules/sveltekit-adapter-bare/files/lib/crash.js b/node_modules/sveltekit-adapter-bare/files/lib/crash.js
+new file mode 100644
+index 0000000..ebc522f
+--- /dev/null
++++ b/node_modules/sveltekit-adapter-bare/files/lib/crash.js
+@@ -0,0 +1,37 @@
++// Shows an error that would otherwise close the app, so it can be read on the
++// device (and screenshotted). Imported first, so it also catches a module that
++// fails to load. Kept to the fewest moving parts, since the UI may be what failed.
++import { Window, WebView } from 'bare-native'
++
++let shown = null
++
++function escape(s) {
++  return s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
++}
++
++function showCrash(err) {
++  const message = err && err.stack ? err.stack : String(err)
++  console.error('uncaught:', message)
++  try {
++    if (!shown) {
++      const win = new Window(800, 600)
++      const view = new WebView()
++      view.style = { flex: 1 }
++      win.content(view)
++      win.show()
++      shown = { view, text: '' }
++    }
++    shown.text += message + '\n\n'
++    shown.view.html =
++      '<meta name="viewport" content="width=device-width">' +
++      '<body style="margin:0;padding:48px 16px 16px;font:13px/1.4 monospace;background:#fff;color:#111">' +
++      '<h3 style="color:#b91c1c">The app stopped with an error</h3><pre style="white-space:pre-wrap">' +
++      escape(shown.text) +
++      '</pre></body>'
++  } catch (e) {
++    console.error('crash screen failed:', e)
++  }
++}
++
++Bare.on('uncaughtException', showCrash)
++Bare.on('unhandledRejection', showCrash)
 diff --git a/node_modules/sveltekit-adapter-bare/files/package.json b/node_modules/sveltekit-adapter-bare/files/package.json
 index b47518e..9d5a33c 100644
 --- a/node_modules/sveltekit-adapter-bare/files/package.json

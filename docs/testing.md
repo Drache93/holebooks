@@ -2,14 +2,15 @@
 
 Four layers, each catching what the one before can't. All of them run on every pull request (`.github/workflows/integrate.yml`).
 
-| Command               | Runs                                                          | Where                                 | Catches                                                                                      |
-| --------------------- | ------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `npm run check`       | svelte-check, warnings fail                                   | Node                                  | Type errors, Svelte's accessibility warnings (missing labels, alt text, invalid ARIA)        |
-| `npm run test:unit`   | Vitest, `tests/unit/`, with coverage                          | Node                                  | Logic: form actions, the shelf, search, covers, the storage contract, colour contrast        |
-| `npm run test:bare`   | bare-tap, `tests/bare/`                                       | Bare, from the command line           | The storage contract on the runtime the app ships on                                        |
-| `npm run test:addons` | `scripts/check-addons.js`                                     | Node, reading the Android binaries    | A native addon too new for the Bare inside the APK, which crashes the app as it starts      |
-| `npm run test:device` | `tests/bare/` built into an app by bare-native-test           | Inside a native app: Linux, Mac, phone | The storage contract with the app's native addons, on the platform's own storage folders     |
-| `npm run test:e2e`    | Playwright, `tests/e2e/`                                      | Chromium, desktop and phone size      | Screens and journeys, accessibility (axe), layout at five widths                              |
+| Command               | Runs                                                | Where                                  | Catches                                                                                                     |
+| --------------------- | --------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `npm run check`       | svelte-check, warnings fail                         | Node                                   | Type errors, Svelte's accessibility warnings (missing labels, alt text, invalid ARIA)                       |
+| `npm run test:unit`   | Vitest, `tests/unit/`, with coverage                | Node                                   | Logic: form actions, the shelf, search, covers, the storage contract, colour contrast                       |
+| `npm run test:bare`   | bare-tap, `tests/bare/`                             | Bare, from the command line            | The storage contract on the runtime the app ships on                                                        |
+| `npm run test:addons` | `scripts/check-addons.js`                           | Node, reading the Android binaries     | A native addon too new for the Bare inside the APK, which crashes the app as it starts                      |
+| `npm run test:build`  | `scripts/check-build.js`                            | Node, reading `build/server/`          | A package the server bundle `require()`s at run time, which Bare can't load, so the app closes as it starts |
+| `npm run test:device` | `tests/bare/` built into an app by bare-native-test | Inside a native app: Linux, Mac, phone | The storage contract with the app's native addons, on the platform's own storage folders                    |
+| `npm run test:e2e`    | Playwright, `tests/e2e/`                            | Chromium, desktop and phone size       | Screens and journeys, accessibility (axe), layout at five widths                                            |
 
 `npm test` runs unit, Bare and end to end in turn.
 
@@ -56,7 +57,11 @@ The Bare runtime inside the APK comes from bare-native (through `bare-ndk`), not
 
 When it fails, pin the addon (or whatever pulls it in) to the newest version that passes, with `overrides` in `package.json`.
 
-The app is on bare-native 0.3 (Bare 1.38), like ekho. sveltekit-adapter-bare 0.2 was written for bare-native 0.1, so `patches/sveltekit-adapter-bare+0.2.0.patch` (applied by patch-package after every install) moves its window code to 0.3: the page is set with `webView.url`, the inspector with `webView.inspectable`, and the window is shown. Drop the patch once the adapter supports 0.3 itself.
+The app is on bare-native 0.3 (Bare 1.38), like ekho. sveltekit-adapter-bare 0.2 was written for bare-native 0.1, so `patches/sveltekit-adapter-bare+0.2.0.patch` (applied by patch-package after every install) moves its window code to 0.3: the page is set with `webView.url`, the inspector with `webView.inspectable`, and the window is shown. Drop the patch once the adapter supports 0.3 itself. The patch also shows any uncaught error on screen instead of closing, so a crash on a phone can be read without a cable.
+
+The adapter bundles the server as ESM and leaves every package in `dependencies` outside the bundle. A CommonJS module inside the bundle that requires one of those (such as `b4a`) fails at start with "Dynamic require of … is not supported". `npm run test:build` (after `npm run build`) finds these; move the package to `devDependencies` so it's bundled.
+
+The Build workflow also installs the APK on an Android emulator, opens it, and keeps logcat and a screenshot (the `android-emulator` artifact).
 
 ## Coverage
 
