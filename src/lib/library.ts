@@ -126,10 +126,11 @@ export function planImport(existing: Book[], incoming: ExportedBook[]): ImportPl
 	const byId = new Map(existing.map((b) => [b.id, b]))
 	const byKey = new Map(existing.map((b) => [bookKey(b), b]))
 
-	// The last copy of a book in the file wins.
+	// The last copy of a book in the file wins. Books with their own ids are
+	// told apart by id, so an export with two copies of a title restores both.
 	const unique = new Map<string, ExportedBook>()
 	for (const book of incoming) {
-		const key = bookKey(book)
+		const key = book.id ? `id\u0000${book.id}` : bookKey(book)
 		unique.delete(key)
 		unique.set(key, book)
 	}

@@ -1,5 +1,6 @@
 // Flow tests for backing up and restoring the library through the app.
-import { test, expect, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { test, expect } from './fixtures.ts'
 
 const run = Date.now().toString(36)
 
