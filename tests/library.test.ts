@@ -1,0 +1,131 @@
+// Flow tests for backing up and restoring the library through the app.
+import { test, expect, type Page } from '@playwright/test'
+
+const run = Date.now().toString(36)
+
+async function importText(page: Page, text: string, opts: { replace?: boolean } = {}) {
+	await page.goto('/library')
+	await page.locator('.import-text').fill(text)
+	if (opts.replace) await page.locator('.replace-box').check()
+	await page.locator('.import-btn').click()
+}
+
+test.describe('Library — export', () => {
+	test('the shelf links to back up and restore', async ({ page }) => {
+		await page.goto('/')
+		await page.locator('.library-link').click()
+		await expect(page).toHaveURL('/library')
+		await expect(page.getByRole('heading', { name: 'Export library' })).toBeVisible()
+		await expect(page.getByRole('heading', { name: 'Import from file' })).toBeVisible()
+	})
+
+	test('the file holds every book on the shelf', async ({ page, request }) => {
+		const res = await request.get('/api/library')
+		expect(res.headers()['content-disposition']).toMatch(/attachment; filename="holebooks-\d{4}-\d{2}-\d{2}\.json"/)
+		const file = await res.json()
+		expect(file.format).toBe('holebooks-library')
+		expect(file.version).toBe(1)
+
+		await page.goto('/')
+		const onShelf = await page.locator('.rc-title, .tile-title').allTextContents()
+		const titles = file.books.map((b: { title: string }) => b.title)
+		for (const t of onShelf) expect(titles).toContain(t.trim())
+	})
+
+	test('Download file saves the library', async ({ page }) => {
+		await page.goto('/library')
+		const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.export-btn').click()])
+		expect(download.suggestedFilename()).toMatch(/^holebooks-.*\.json$/)
+	})
+
+	test('Copy as text shows the file to copy by hand', async ({ page }) => {
+		await page.goto('/library')
+		await page.locator('.copy-btn').click()
+		await expect(page.locator('.export-text')).toHaveValue(/"format": "holebooks-library"/)
+	})
+})
+
+test.describe('Library — import', () => {
+	const title = `Use of Weapons ${run}`
+	const file = JSON.stringify({
+		format: 'holebooks-library',
+		version: 1,
+		books: [
+			{ title, author: 'Iain M. Banks', status: 'reading', pagesRead: 91, totalPages: 400, dateStarted: '2026-11-01', genre: 'Science Fiction' }
+		]
+	})
+
+	test('pasting a file adds its books to the shelf', async ({ page }) => {
+		await importText(page, file)
+		await expect(page.locator('.msg.ok')).toContainText('Added 1 book, updated 0')
+		await page.locator('.msg.ok a').click()
+		const card = page.locator('.rc').filter({ hasText: title })
+		await expect(card).toBeVisible()
+		await expect(card.locator('.rc-pp')).toContainText('91')
+	})
+
+	test('importing the same book again updates it rather than adding it twice', async ({ page }) => {
+		const again = file.replace('"pagesRead":91', '"pagesRead":120')
+		await importText(page, again)
+		await expect(page.locator('.msg.ok')).toContainText('Added 0 books, updated 1')
+		await page.goto('/')
+		const card = page.locator('.rc').filter({ hasText: title })
+		await expect(card).toHaveCount(1)
+		await expect(card.locator('.rc-pp')).toContainText('120')
+	})
+
+	test('a finished book keeps its rating, dates and notes', async ({ page }) => {
+		const t = `The Autobiography of Jean-Luc Picard ${run}`
+		await importText(page, JSON.stringify([
+			{ title: t, author: 'Jean-Luc Picard', status: 'read', rating: 5, totalPages: 280, dateStarted: '2026-10-31', dateRead: '2026-10-31', notes: 'Brings together all the stories really nicely' }
+		]))
+		await expect(page.locator('.msg.ok')).toContainText('Added 1 book')
+		await page.goto('/?year=2026')
+		await page.locator('.tile').filter({ hasText: t }).click()
+		await expect(page.locator('.status-pill')).toHaveText(/finished/i)
+		await expect(page.getByText('Finished 2026-10-31')).toBeVisible()
+		await expect(page.locator('textarea[name="notes"]')).toHaveValue('Brings together all the stories really nicely')
+	})
+
+	test('choosing a file imports it', async ({ page }) => {
+		const t = `Empireland ${run}`
+		await page.goto('/library')
+		await page.locator('.file-input').setInputFiles({
+			name: 'library.json',
+			mimeType: 'application/json',
+			buffer: Buffer.from(JSON.stringify([{ title: t, author: 'Sathnam Sanghera' }]))
+		})
+		await page.locator('.import-btn').click()
+		await expect(page.locator('.msg.ok')).toContainText('Added 1 book')
+		await page.goto('/')
+		await expect(page.locator('.tile-title').filter({ hasText: t })).toBeVisible()
+	})
+
+	test('a bad file says what is wrong and changes nothing', async ({ page, request }) => {
+		const before = (await (await request.get('/api/library')).json()).books.length
+		await importText(page, '[{"title":"No author here"}]')
+		await expect(page.locator('.msg.error')).toContainText('has no author')
+		await page.locator('.import-text').fill('')
+		await page.locator('.import-btn').click()
+		await expect(page.locator('.msg.error')).toContainText('Choose a library file')
+		const after = (await (await request.get('/api/library')).json()).books.length
+		expect(after).toBe(before)
+	})
+
+	test('replace swaps the shelf for the file, and restoring an export brings it all back', async ({ page, request }) => {
+		const backup = await (await request.get('/api/library')).text()
+		const count = JSON.parse(backup).books.length
+		const t = `Only Book ${run}`
+
+		await importText(page, JSON.stringify([{ title: t, author: 'Nobody', status: 'reading', pagesRead: 1, totalPages: 10 }]), { replace: true })
+		await expect(page.locator('.msg.ok')).toContainText('Added 1 book')
+		await page.goto('/')
+		await expect(page.locator('.rc, .tile')).toHaveCount(1)
+		await expect(page.locator('.rc-title')).toHaveText(t)
+
+		await importText(page, backup, { replace: true })
+		await expect(page.locator('.msg.ok')).toContainText(`Added ${count} books`)
+		const restored = await (await request.get('/api/library')).json()
+		expect(restored.books).toEqual(JSON.parse(backup).books)
+	})
+})

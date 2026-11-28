@@ -13,6 +13,7 @@ Built with [SvelteKit](https://svelte.dev/docs/kit) on the [Bare](https://github
 - Progress tracking with page counts
 - Star ratings and read dates
 - Book cover art cached locally with HyperDB
+- Back up and restore: export the whole library (with covers) as one JSON file, and import it on another install. Books already on the shelf are updated, not duplicated
 - Works on macOS and Android
 
 ## Stack

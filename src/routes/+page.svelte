@@ -303,6 +303,9 @@
         {#if q && !reading.length && !read.length && !planned.length}
             <p class="empty">No books matching "<em>{q}</em>"</p>
         {/if}
+        <p class="library-foot">
+            <a href="/library" class="library-link">Back up or restore your library</a>
+        </p>
     </main>
 
     <div style="height:60px"></div>
@@ -497,6 +500,20 @@
     }
     .add-btn:active {
         transform: scale(0.97);
+    }
+
+    .library-foot {
+        margin-top: 56px;
+        text-align: center;
+    }
+    .library-link {
+        font-size: 0.85rem;
+        color: var(--text-3);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+    .library-link:hover {
+        color: var(--accent);
     }
 
     /* ══ Sections ══ */
