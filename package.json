@@ -42,6 +42,7 @@
     "bare-build": "^0.5.5",
     "bare-fs": "^4.8.7",
     "bare-tap": "^1.1.0",
+    "hyperdht": "^6.37.0",
     "svelte": "^5.55.2",
     "svelte-check": "^4.4.6",
     "sveltekit-adapter-bare": "^0.2.0",
@@ -50,6 +51,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "b4a": "^1.9.0",
     "bare-crypto": "^1.13.6",
     "bare-fetch": "^3.0.1",
     "bare-http1": "^4.5.6",
@@ -58,10 +60,15 @@
     "bare-path": "^3.0.0",
     "bare-process": "^4.4.1",
     "bare-storage": "^1.1.0",
-    "corestore": "^7.9.2",
+    "beedrive": "git+https://github.com/Drache93/beedrive.git#e3c15fa359a04d6c97d1d8b5154c55655a2f384e",
+    "blind-pairing": "^2.3.1",
+    "corestore": "^7.16.1",
     "hyperbee2": "^2.10.2",
+    "hypercore-crypto": "^3.7.0",
     "hyperdb": "^6.7.0",
     "hyperschema": "^1.21.0",
+    "hyperswarm": "^4.17.2",
+    "localdrive": "^2.2.2",
     "ready-resource": "^1.2.0"
   }
 }

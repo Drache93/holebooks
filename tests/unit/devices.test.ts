@@ -1,0 +1,146 @@
+import { test, expect, beforeAll, afterAll } from 'vitest'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import createTestnet from 'hyperdht/testnet.js'
+import HolebooksApp from '../../src/lib/server/app.ts'
+import * as books from '../../src/lib/server/books.ts'
+import { format, parse } from '../../src/lib/server/code.ts'
+
+// Two devices on a DHT of their own, linked by code the way a person would:
+// one shows a code, the other types it.
+let root: string
+let testnet: Awaited<ReturnType<typeof createTestnet>>
+let n = 0
+
+beforeAll(async () => {
+	root = await mkdtemp(join(tmpdir(), 'holebooks-devices-'))
+	testnet = await createTestnet(3, { host: '127.0.0.1' })
+})
+
+afterAll(async () => {
+	await testnet.destroy()
+	await rm(root, { recursive: true, force: true })
+})
+
+async function device(opts: { seed?: boolean; dir?: string } = {}): Promise<HolebooksApp> {
+	const app = new HolebooksApp(opts.dir ?? join(root, `device-${++n}`), {
+		seed: opts.seed ?? false,
+		swarm: { dht: testnet.createNode() }
+	})
+	await app.ready()
+	return app
+}
+
+// Wait until `check` holds, as replication takes a moment.
+async function eventually(check: () => Promise<boolean>, ms = 15_000): Promise<void> {
+	const end = Date.now() + ms
+	while (!(await check())) {
+		if (Date.now() > end) throw new Error('timed out')
+		await new Promise((r) => setTimeout(r, 100))
+	}
+}
+
+async function link(phone: HolebooksApp, laptop: HolebooksApp): Promise<void> {
+	const code = await phone.devices.open('Phone')
+	await phone.devices.announced()
+	expect(await laptop.devices.join(code.toUpperCase(), 'Laptop')).toBe(true)
+}
+
+const BOOK = { title: 'Middlemarch', author: 'George Eliot', status: 'planned' as const, progress: 0 }
+
+test('codes read back as typed, and nothing else is one', () => {
+	const code = format(new Uint8Array(10).fill(3))
+	expect(code).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/)
+	expect(parse(` ${code.toUpperCase()} `)).toBe(code.replace('-', ''))
+	expect(parse('too-short')).toBe(null)
+	expect(parse('0000000000')).toBe(null)
+})
+
+test('a device on its own has no network, and lists itself', async () => {
+	const phone = await device()
+	expect(phone.devices.swarm).toBe(null)
+	const list = await phone.devices.list()
+	expect(list).toHaveLength(1)
+	expect(list[0]).toMatchObject({ self: true, admin: true, name: 'Unnamed device' })
+	await phone.close()
+})
+
+test('a linked device gets the library and both can write to it', { timeout: 60_000 }, async () => {
+	const phone = await device()
+	const laptop = await device()
+	const onPhone = await books.createBook(phone.db!, BOOK)
+	const onLaptop = await books.createBook(laptop.db!, { ...BOOK, title: 'Persuasion' })
+
+	await link(phone, laptop)
+
+	// The laptop's own book comes along, and the phone's arrives.
+	const titles = async (app: HolebooksApp) =>
+		(await books.getAllBooks(app.db!)).map((b) => b.title).sort()
+	await eventually(async () => (await titles(laptop)).length === 2)
+	expect(await titles(laptop)).toEqual(['Middlemarch', 'Persuasion'])
+	await eventually(async () => (await titles(phone)).length === 2)
+	expect(await books.getBook(phone.db!, onLaptop.id)).toBeTruthy()
+
+	// Both name each other.
+	const names = (await phone.devices.list()).map((d) => d.name).sort()
+	expect(names).toEqual(['Laptop', 'Phone'])
+
+	// Different fields of one book, changed on each side at once, both hold.
+	await Promise.all([
+		books.updateBook(phone.db!, onPhone.id, { rating: 4 }),
+		books.updateBook(laptop.db!, onPhone.id, { notes: 'From the laptop' })
+	])
+	const merged = async (app: HolebooksApp) => {
+		const b = await books.getBook(app.db!, onPhone.id)
+		return b?.rating === 4 && b?.notes === 'From the laptop'
+	}
+	await eventually(() => merged(phone))
+	await eventually(() => merged(laptop))
+	expect((await books.getAllBooks(phone.db!)).length, 'no conflicted copy').toBe(2)
+
+	// The link outlives a restart.
+	const dir = laptop.dir
+	await laptop.close()
+	const again = await device({ dir })
+	expect(again.devices.swarm).not.toBe(null)
+	await books.updateBook(again.db!, onPhone.id, { status: 'reading' })
+	await eventually(async () => (await books.getBook(phone.db!, onPhone.id))?.status === 'reading')
+
+	// The phone takes the laptop off.
+	const other = (await phone.devices.list()).find((d) => !d.self)!
+	await phone.devices.remove(other.key)
+	expect(await phone.devices.list()).toHaveLength(1)
+
+	await again.close()
+	await phone.close()
+})
+
+test('a cover added on one device shows on the other', { timeout: 60_000 }, async () => {
+	const phone = await device()
+	const laptop = await device()
+	await link(phone, laptop)
+	const book = await books.createBook(phone.db!, BOOK)
+	await books.putCover(phone.db!, book.id, new Uint8Array([1, 2, 3]), 'image/png')
+	await eventually(async () => (await books.getCoverImage(laptop.db!, book.id)) !== null)
+	const cover = await books.getCoverImage(laptop.db!, book.id)
+	expect(cover?.contentType).toBe('image/png')
+	expect(Array.from(cover!.data)).toEqual([1, 2, 3])
+	await laptop.close()
+	await phone.close()
+})
+
+test('a code that is not one is refused', async () => {
+	const laptop = await device()
+	expect(await laptop.devices.join('not a code', 'Laptop')).toBe(false)
+	await laptop.close()
+})
+
+test('a code stops working when closed', async () => {
+	const phone = await device()
+	const code = await phone.devices.open('Phone')
+	expect(phone.devices.code).toBe(code)
+	await phone.devices.close()
+	expect(phone.devices.code).toBe(null)
+	await phone.close()
+})

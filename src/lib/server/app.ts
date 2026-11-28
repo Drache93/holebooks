@@ -1,46 +1,149 @@
 import ReadyResource from 'ready-resource'
-import HyperDB from 'hyperdb'
 import Corestore from 'corestore'
-import Hyperbee from 'hyperbee2'
-import def from '../../../spec/hyperdb/index.js'
+import Beedrive from 'beedrive'
+import crypto from 'hypercore-crypto'
+import b4a from 'b4a'
 import storage from 'bare-storage'
 import path from 'path'
-import { seedIfEmpty, migrateCoverImages } from './books.ts'
+import { seedIfEmpty, migrateCoverImages, putBook, putCover, getAllBooks } from './books.ts'
+import { readLegacy } from './legacy.ts'
+import Devices from './devices.ts'
 
-export type DB = ReturnType<typeof HyperDB.bee2>
+// The library: a beedrive of book files, shared by every linked device.
+export type DB = Beedrive
 
 export interface AppOptions {
 	// Leave the seed books out, for tests that want an empty library.
 	seed?: boolean
+	// Options for the Hyperswarm that links devices, such as a DHT of its own
+	// for tests.
+	swarm?: object
+}
+
+// Which drive this device has open, kept in a local core's user data: the
+// store namespace it lives in, and the drive's block encryption key, which
+// beedrive needs on every open for its blobs cores.
+interface Current {
+	name: string
+	encryption: string
 }
 
 export default class HolebooksApp extends ReadyResource {
 	dir: string
 	seed: boolean
 	store: Corestore | null = null
-	bee: Hyperbee | null = null
 	db: DB | null = null
+	devices: Devices
+	_local: any = null
+	_current: Current | null = null
 
 	constructor(dir: string, opts: AppOptions = {}) {
 		super()
 		this.dir = dir
 		this.seed = opts.seed !== false
+		this.devices = new Devices(this, { swarm: opts.swarm })
 	}
 
 	protected async _open(): Promise<void> {
 		this.store = new Corestore(path.join(this.dir, 'corestore'))
 		await this.store.ready()
-		this.bee = new Hyperbee(this.store, { name: 'holebooks-db' })
-		this.db = HyperDB.bee2(this.bee, def)
-		await this.db.ready()
-		if (this.seed) await seedIfEmpty(this.db)
+		this._local = this.store.get({ name: 'holebooks-local' })
+		await this._local.ready()
+
+		const saved = await this._local.getUserData('library')
+		if (saved) {
+			this._current = JSON.parse(b4a.toString(saved))
+			this.db = await openDrive(this.store, this._current!)
+		} else {
+			this.db = await this._create()
+		}
+
+		await this.devices.ready()
 		migrateCoverImages(this.db).catch(console.error)
 	}
 
+	// A new library on this device: the books from before beedrive if there
+	// are any, else the sample books.
+	async _create(): Promise<DB> {
+		const current = { name: 'library', encryption: b4a.toString(crypto.randomBytes(32), 'hex') }
+		const db = await openDrive(this.store!, current)
+
+		const legacy = await readLegacy(this.store!)
+		if (legacy.books.length > 0) {
+			for (const book of legacy.books) await putBook(db, book)
+			for (const cover of legacy.covers) await putCover(db, cover.id, cover.data, cover.contentType)
+		} else if (this.seed) {
+			await seedIfEmpty(db)
+		}
+
+		await this._save(current)
+		return db
+	}
+
+	// Leave this device's library for a shared one, as a linked device.
+	// `name` is the namespace _nextWriter() gave, whose writer was added. Gives
+	// back the library this device had, for _adopt().
+	async _switch(name: string, key: Uint8Array, encryption: string): Promise<DB> {
+		const current = { name, encryption }
+		const old = this.db!
+		this.db = await openDrive(this.store!, current, key)
+		await this._save(current)
+		return old
+	}
+
+	// Copy the books only this device had into the shared library, so joining
+	// loses nothing, then let the old one go. Once the shared library has
+	// arrived from the device that added this one.
+	async _adopt(old: DB): Promise<void> {
+		const db = this.db!
+		const have = new Set((await getAllBooks(db)).map((b) => b.id))
+		for (const book of await getAllBooks(old)) {
+			if (have.has(book.id)) continue
+			await putBook(db, book)
+			const cover = await old.entry('/covers/' + book.id)
+			const data = cover && (await old.get(cover as never))
+			if (data) await putCover(db, book.id, data, cover.value.metadata?.contentType)
+		}
+		await old.close()
+	}
+
+	// The store namespace a drive with no key would be created in: its local
+	// writer's key is known before the drive's, so a device can ask to join
+	// with it.
+	async _nextWriter(): Promise<{ name: string; key: Uint8Array }> {
+		const name = 'library-' + b4a.toString(crypto.randomBytes(8), 'hex')
+		const core = this.store!.namespace(name).get({ name: 'local' })
+		await core.ready()
+		const key = core.key
+		await core.close()
+		return { name, key }
+	}
+
+	// The open drive's block encryption key, hex, for a device joining it.
+	get encryption(): string {
+		return this._current!.encryption
+	}
+
+	async _save(current: Current): Promise<void> {
+		this._current = current
+		await this._local.setUserData('library', b4a.from(JSON.stringify(current)))
+	}
+
 	protected async _close(): Promise<void> {
+		await this.devices.destroy()
 		if (this.db) await this.db.close()
+		if (this._local) await this._local.close()
 		if (this.store) await this.store.close()
 	}
+}
+
+async function openDrive(store: Corestore, current: Current, key?: Uint8Array): Promise<DB> {
+	const db = new Beedrive(store.namespace(current.name), {
+		key,
+		encryptionKey: b4a.from(current.encryption, 'hex')
+	})
+	await db.ready()
+	return db
 }
 
 // HOLEBOOKS_DIR points the app at another library, so the end-to-end tests

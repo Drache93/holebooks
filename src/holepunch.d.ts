@@ -21,8 +21,54 @@ declare module 'corestore' {
 		constructor(path: string)
 		ready(): Promise<void>
 		close(): Promise<void>
+		get(opts: object): any
+		namespace(name: string): Corestore
+		session(): Corestore
+		replicate(stream: unknown): unknown
 	}
 	export = Corestore
+}
+
+declare module 'hyperswarm' {
+	class Hyperswarm {
+		constructor(opts?: object)
+		connections: Set<any>
+		on(event: 'connection', listener: (conn: any) => void): this
+		join(topic: Uint8Array): { flushed(): Promise<void> }
+		leave(topic: Uint8Array): Promise<void>
+		destroy(): Promise<void>
+	}
+	export = Hyperswarm
+}
+
+declare module 'blind-pairing' {
+	class BlindPairing {
+		constructor(swarm: unknown, opts?: { poll?: number })
+		static createInvite(
+			key: Uint8Array,
+			opts?: { seed?: Uint8Array; data?: Uint8Array }
+		): { invite: Uint8Array; publicKey: Uint8Array; discoveryKey: Uint8Array; additional: unknown }
+		addMember(opts: { discoveryKey: Uint8Array; onadd: (candidate: any) => unknown }): any
+		addCandidate(opts: { invite: Uint8Array; userData: Uint8Array; onadd: (result: any) => unknown }): any
+		close(): Promise<void>
+	}
+	export = BlindPairing
+}
+
+declare module 'hypercore-crypto' {
+	const crypto: {
+		randomBytes(n: number): Uint8Array
+		hash(data: Uint8Array): Uint8Array
+	}
+	export = crypto
+}
+
+declare module 'hyperdht/testnet.js' {
+	function createTestnet(
+		size?: number,
+		opts?: { host?: string }
+	): Promise<{ bootstrap: unknown[]; createNode(): unknown; destroy(): Promise<void> }>
+	export = createTestnet
 }
 
 declare module 'hyperbee2' {

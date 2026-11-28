@@ -161,6 +161,29 @@ export const cases: Record<string, Case> = {
 		await again.close()
 	},
 
+	async 'null in an update clears the field'(t, opener) {
+		const lib = await opener.open()
+		const book = await books.createBook(lib.db, { ...NEW_BOOK, notes: 'Long' })
+		const updated = await books.updateBook(lib.db, book.id, { notes: null, genre: null })
+		t.equal(updated?.notes, undefined)
+		t.equal(updated?.genre, undefined)
+		t.equal(updated?.title, 'Middlemarch', 'the rest stays')
+		const again = await lib.reopen()
+		t.equal((await books.getBook(again.db, book.id))?.notes, undefined, 'and stays cleared')
+		await again.close()
+	},
+
+	async 'deleting a book deletes its cover'(t, opener) {
+		const lib = await opener.open()
+		const book = await withFetch(pngResponse, () =>
+			books.createBook(lib.db, { ...NEW_BOOK, coverUrl: 'https://covers.test/b/id/2-M.jpg' })
+		)
+		t.ok(await books.getCoverImage(lib.db, book.id), 'has a cover')
+		await books.deleteBook(lib.db, book.id)
+		t.equal(await books.getCoverImage(lib.db, book.id), null)
+		await lib.close()
+	},
+
 	async 'deleting removes the book'(t, opener) {
 		const lib = await opener.open()
 		const book = await books.createBook(lib.db, NEW_BOOK)
