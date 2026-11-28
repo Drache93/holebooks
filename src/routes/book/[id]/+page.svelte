@@ -806,30 +806,40 @@
         }
     }
 
+    /* As wide as the cover, so the button below doesn't push the title. */
     .cover-col {
+        width: 100px;
         display: flex;
         flex-direction: column;
         align-items: center;
         gap: 10px;
         flex-shrink: 0;
     }
+    @media (min-width: 700px) {
+        .cover-col {
+            width: 130px;
+        }
+    }
 
     .cover-form {
         margin: 0;
+        display: flex;
+        justify-content: center;
     }
 
     /* On the hero, which is dark in both themes. */
     .cover-change {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        justify-content: center;
+        gap: 5px;
         min-height: 32px;
-        padding: 6px 12px;
+        padding: 6px 10px;
         border: 1px solid rgba(255, 255, 255, 0.22);
         border-radius: 99px;
         background: rgba(255, 255, 255, 0.08);
         color: rgba(255, 255, 255, 0.85);
-        font-size: 0.75rem;
+        font-size: 0.72rem;
         font-weight: 600;
         white-space: nowrap;
         cursor: pointer;
