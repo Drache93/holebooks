@@ -166,7 +166,6 @@
                             type="button"
                             class="result"
                             disabled={saving}
-                            aria-label="Add {c.title} by {c.author} to To read"
                             onpointerdown={() => down(c)}
                             onpointerup={up}
                             onpointerleave={up}
@@ -182,8 +181,8 @@
                                 <span class="thumb blank" aria-hidden="true">{initials(c.title)}</span>
                             {/if}
                             <span class="what">
-                                <span class="ttl">{c.title}</span>
-                                <span class="by">{[c.author, c.totalPages && `${c.totalPages} pages`].filter(Boolean).join(" · ")}</span>
+                                <span class="ttl"><span class="sr">Add </span>{c.title}</span>
+                                <span class="by"><span class="sr">by </span>{[c.author, c.totalPages && `${c.totalPages} pages`].filter(Boolean).join(" · ")}<span class="sr">, to To read</span></span>
                             </span>
                             <span class="plus" aria-hidden="true">+</span>
                         </button>

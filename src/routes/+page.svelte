@@ -461,6 +461,10 @@
         margin: 0;
     }
 
+    .page-field input:focus-visible {
+        box-shadow: 0 1.5px 0 var(--accent);
+    }
+
     .page-field input::placeholder {
         color: var(--text-3);
     }
@@ -498,6 +502,7 @@
     }
 
     .covers li {
+        position: relative;
         flex: none;
         width: 62px;
     }
@@ -512,8 +517,14 @@
         height: 93px;
     }
 
+    /* On a phone the cover stands alone; its title is still read out. */
     .covers .ttl {
-        display: none;
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
     }
 
     .year-strip {
@@ -605,6 +616,12 @@
         }
 
         .covers .ttl {
+            position: static;
+            width: auto;
+            height: auto;
+            overflow: visible;
+            clip: auto;
+            white-space: normal;
             display: block;
             margin-top: 6px;
             font-size: 0.75rem;

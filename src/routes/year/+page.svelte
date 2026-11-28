@@ -77,12 +77,13 @@
             {#each data.read as book (book.id)}
                 {@const c = bookColor(book.id)}
                 <li>
-                    <a href="/book/{book.id}" aria-label="{book.title}, finished {day(book.dateRead!)}">
+                    <a href="/book/{book.id}">
+                        <span class="sr">{book.title}, finished </span>
                         <span class="cover big-cover" style="background:{c.bg}">
                             <BookCover title={book.title} color={c} coverUrl={book.coverUrl} coverVersion={book.coverVersion} bookId={book.id} />
                         </span>
                         {#if book.rating}<span class="stars" aria-hidden="true">{stars(book.rating)}</span>{/if}
-                        <span class="it date" aria-hidden="true">{day(book.dateRead!)}</span>
+                        <span class="it date">{day(book.dateRead!)}</span>
                     </a>
                 </li>
             {/each}
