@@ -208,7 +208,7 @@ test.describe('Library — a copy in a folder', () => {
 			await expect(page.locator('.folder-input')).toHaveValue(/Documents$/)
 			await page.locator('.folder-input').fill(dir)
 			await page.locator('.folder-btn').click()
-			await expect(page.locator('.folder-path code')).toHaveText(path.join(dir, 'Holebooks'))
+			await expect(page.locator('.folder-path .where')).toHaveText(path.join(dir, 'Holebooks'))
 			await expect(page.locator('.folder-msg')).toContainText('Up to date')
 			const books = fs.readdirSync(path.join(dir, 'Holebooks', 'books'))
 			expect(books.length).toBeGreaterThan(0)

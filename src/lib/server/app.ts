@@ -22,8 +22,8 @@ export interface AppOptions {
 	// Options for the Hyperswarm that links devices, such as a DHT of its own
 	// for tests.
 	swarm?: object
-	// Leave out looking up missing covers on open, for tests that count
-	// requests.
+	// Leave out fetching and looking up missing covers on open, for tests
+	// that count requests.
 	lookups?: boolean
 }
 
@@ -85,8 +85,10 @@ export default class HolebooksApp extends ReadyResource {
 
 		await this.devices.ready()
 		await this.folder.ready()
-		migrateCoverImages(this.db).catch(console.error)
-		if (this.lookups) this.findMissingCovers().catch(console.error)
+		if (this.lookups) {
+			migrateCoverImages(this.db).catch(console.error)
+			this.findMissingCovers().catch(console.error)
+		}
 	}
 
 	// Look up covers for books that have none, such as those imported before

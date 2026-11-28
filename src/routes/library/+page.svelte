@@ -16,13 +16,16 @@
 	let wanted = $state(false)
 	let saving = $state(false)
 
+	// Every 400 ms while working. An interval, not a timeout: the effect runs
+	// again only when `working` changes, so a timeout polled once and the
+	// progress stopped at its first count.
 	$effect(() => {
 		if (!working && !wanted) return
-		const timer = setTimeout(async () => {
+		const timer = setInterval(async () => {
 			const res = await fetch('/api/backup')
 			if (res.ok) live = await res.json()
 		}, 400)
-		return () => clearTimeout(timer)
+		return () => clearInterval(timer)
 	})
 
 	$effect(() => {
@@ -95,7 +98,7 @@
 					each cover as an image. The copy is kept up to date as the library changes.
 				</p>
 				{#if folder.path}
-					<p class="folder-path"><span class="folder-label">Folder</span> <code>{folder.path}</code></p>
+					<p class="folder-path"><span class="folder-label">Folder</span> <span class="where">{folder.path}</span></p>
 					{#if folder.state === 'syncing'}
 						<div class="progress" role="status">
 							<span>Copying {folder.done} of {folder.total} files…</span>
@@ -127,7 +130,12 @@
 							</button>
 							<p class="hint small">In a Holebooks folder there, which a file manager or a backup app can see.</p>
 							<button class="btn quiet folder-btn">Choose another folder</button>
-							<p class="hint small">Any folder the chooser shows, including Google Drive or Proton Drive where they offer folders.</p>
+							<p class="hint small">
+								Or any folder of your own, in Google Drive or Proton Drive too: the copy goes straight
+								into it, so make a new one for it. Android won’t hand over the top of the phone’s storage,
+								Download, or the Images and Documents shortcuts in the chooser’s menu, so open your
+								phone’s storage or Drive from the menu, make a folder, and choose Use this folder.
+							</p>
 						{:else}
 							<label class="field">
 								<span>Folder</span>
@@ -313,8 +321,7 @@
 		margin-right: 4px;
 	}
 
-	.folder-path code {
-		font-family: ui-monospace, monospace;
+	.folder-path .where {
 		color: var(--text);
 	}
 

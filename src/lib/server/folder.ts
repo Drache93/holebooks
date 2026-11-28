@@ -37,9 +37,9 @@ export interface FolderStatus {
 	error: string | null
 }
 
-// The folder inside a chosen one that the copy goes in, so nothing else
-// there is touched.
-const ROOT = 'Holebooks'
+// What the copy holds in a folder chosen by URI: it goes straight into the
+// folder chosen, and only these are ever written or removed there.
+const PARTS = ['books', 'covers']
 
 // How often the library is checked for changes. A burst of changes is one
 // sync.
@@ -102,7 +102,8 @@ export default class FolderSync {
 	}
 
 	// The same for a folder chosen by its tree URI, as pickFolder() gives it,
-	// and what the chooser called it.
+	// and what the chooser called it. The copy goes straight into it, as the
+	// user chose or made it for this; only its books/ and covers/ are touched.
 	async startTree(uri: string, name: string | null = null): Promise<void> {
 		await this._begin(null, { uri, name: name ?? treeName(uri) })
 	}
@@ -150,7 +151,7 @@ export default class FolderSync {
 
 	status(): FolderStatus {
 		const { state, done, total, lastSynced, error } = this
-		const where = this.tree ? `${this.tree.name} › Holebooks` : this.path
+		const where = this.tree ? this.tree.name : this.path
 		return { path: where, state, done, total, lastSynced, error }
 	}
 
@@ -215,8 +216,10 @@ export default class FolderSync {
 	async _copyToTree(db: DB, uri: string, entries: Entry[]): Promise<void> {
 		const docs = this.docs!
 		if (this._written === null) {
-			const found = await docs.list(uri, ROOT)
-			this._written = new Map(found.map((file) => ['/' + file, '']))
+			this._written = new Map()
+			for (const part of PARTS) {
+				for (const file of await docs.list(uri, part)) this._written.set(`/${part}/${file}`, '')
+			}
 		}
 		const written = this._written
 		const keys = new Set<string>()
@@ -226,7 +229,7 @@ export default class FolderSync {
 			if (written.get(entry.key) !== stamp) {
 				const data = entry.value.inline ? entry.value.inline.data : await db.get(entry.key)
 				if (data) {
-					await docs.write(uri, ROOT + entry.key, data)
+					await docs.write(uri, entry.key.slice(1), data)
 					written.set(entry.key, stamp)
 				}
 			}
@@ -234,7 +237,7 @@ export default class FolderSync {
 		}
 		for (const key of [...written.keys()]) {
 			if (keys.has(key)) continue
-			await docs.delete(uri, ROOT + key)
+			await docs.delete(uri, key.slice(1))
 			written.delete(key)
 		}
 	}
@@ -281,12 +284,12 @@ export async function readFolder(dir: string): Promise<ExportedBook[]> {
 // The same from a folder chosen by its tree URI.
 export async function readTree(docs: Docs, uri: string, name = 'the folder'): Promise<ExportedBook[]> {
 	const books: unknown[] = []
-	for (const file of await docs.list(uri, ROOT + '/books')) {
+	for (const file of await docs.list(uri, 'books')) {
 		if (!file.endsWith('.json')) continue
-		const data = await docs.read(uri, `${ROOT}/books/${file}`)
+		const data = await docs.read(uri, `books/${file}`)
 		if (!data) continue
 		const book = JSON.parse(b4a.toString(data))
-		const image = await docs.read(uri, `${ROOT}/covers/${book.id}`)
+		const image = await docs.read(uri, `covers/${book.id}`)
 		if (image) book.cover = { contentType: imageType(image), data: b4a.toString(image, 'base64') }
 		books.push(book)
 	}

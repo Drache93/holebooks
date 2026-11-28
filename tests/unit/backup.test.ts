@@ -262,7 +262,9 @@ describe('a copy in a folder', () => {
 		const { dune, piranesi } = await library()
 		const docs = fakeDocs()
 		// Left from an earlier copy: removed, as the library has no such book.
-		docs.files.set('Holebooks/books/old.json', strToU8('{}'))
+		docs.files.set('books/old.json', strToU8('{}'))
+		// Not the copy's: left alone.
+		docs.files.set('notes.txt', strToU8('mine'))
 		ctx.app.folder.docs = docs
 		picker.available = true
 		try {
@@ -272,25 +274,26 @@ describe('a copy in a folder', () => {
 			expect(await act('folder')).toEqual({ syncing: true })
 			await ctx.app.folder.sync()
 			expect([...docs.files.keys()].sort()).toEqual([
-				`Holebooks/books/${dune.id}.json`,
-				`Holebooks/books/${piranesi.id}.json`,
-				`Holebooks/covers/${dune.id}`
+				'notes.txt',
+				`books/${dune.id}.json`,
+				`books/${piranesi.id}.json`,
+				`covers/${dune.id}`
 			].sort())
-			expect(JSON.parse(b4a.toString(docs.files.get(`Holebooks/books/${dune.id}.json`)!)).title).toBe('Dune')
-			expect(docs.files.get(`Holebooks/covers/${dune.id}`)).toEqual(JPEG)
+			expect(JSON.parse(b4a.toString(docs.files.get(`books/${dune.id}.json`)!)).title).toBe('Dune')
+			expect(docs.files.get(`covers/${dune.id}`)).toEqual(JPEG)
 			const page = (await load({ locals: ctx.locals } as never)) as { folder: { path: string; state: string } }
-			expect(page.folder).toMatchObject({ path: 'Proton Drive › Backups › Holebooks', state: 'synced' })
+			expect(page.folder).toMatchObject({ path: 'Proton Drive › Backups', state: 'synced' })
 
 			// Only what changed is written again.
 			docs.writes = 0
 			await updateBook(ctx.app.db!, dune.id, { progress: 50 })
 			await ctx.app.folder.sync()
 			expect(docs.writes).toBe(1)
-			expect(JSON.parse(b4a.toString(docs.files.get(`Holebooks/books/${dune.id}.json`)!)).progress).toBe(50)
+			expect(JSON.parse(b4a.toString(docs.files.get(`books/${dune.id}.json`)!)).progress).toBe(50)
 
 			await deleteBook(ctx.app.db!, piranesi.id)
 			await ctx.app.folder.sync()
-			expect(docs.files.has(`Holebooks/books/${piranesi.id}.json`)).toBe(false)
+			expect(docs.files.has(`books/${piranesi.id}.json`)).toBe(false)
 
 			// And it reads back, cover included.
 			const books = await ctx.app.folder.read()
@@ -309,7 +312,7 @@ describe('a copy in a folder', () => {
 		docs.fail = 'java.io.FileNotFoundException: gone'
 		ctx.app.folder.docs = docs
 		await expect(ctx.app.folder.startTree('content://x/tree/primary%3ABackups')).rejects.toThrow('gone')
-		expect(ctx.app.folder.status()).toMatchObject({ path: 'Backups › Holebooks', state: 'failed', error: 'java.io.FileNotFoundException: gone' })
+		expect(ctx.app.folder.status()).toMatchObject({ path: 'Backups', state: 'failed', error: 'java.io.FileNotFoundException: gone' })
 		await ctx.app.folder.stop()
 	})
 
