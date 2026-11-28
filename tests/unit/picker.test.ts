@@ -16,6 +16,7 @@ const phone = vi.hoisted(() => ({
 
 vi.mock('holebooks-file-picker', () => ({
 	pickerAvailable: () => phone.available,
+	docs: null,
 	pickFile: async (types: string[]) => {
 		phone.asked.push(`pick ${types.join(',')}`)
 		if (phone.failure) throw phone.failure

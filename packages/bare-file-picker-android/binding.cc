@@ -7,6 +7,7 @@
 
 static jclass bridge_class_ref = NULL;
 static jclass string_class_ref = NULL;
+static jclass docs_class_ref = NULL;
 
 static inline java_vm_t
 get_jvm() {
@@ -280,6 +281,119 @@ bare_file_picker_android_clear(js_env_t *env, js_callback_info_t *info) {
   return undefined(env);
 }
 
+// docsBegin(op, tree, path, data): start one operation on a chosen folder's
+// files, as Docs numbers them. `data`, an ArrayBuffer, is a write's bytes.
+static js_value_t *
+bare_file_picker_android_docs_begin(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 4;
+  js_value_t *argv[4];
+  err = js_get_callback_info(env, info, &argc, argv, NULL, NULL);
+  assert(err == 0);
+
+  int32_t op;
+  err = js_get_value_int32(env, argv[0], &op);
+  assert(err == 0);
+
+  bool is_buffer = false;
+  if (argc > 3) {
+    err = js_is_arraybuffer(env, argv[3], &is_buffer);
+    assert(err == 0);
+  }
+
+  WITH_JNI
+
+  jstring tree = to_jstring(env, jni, argv[1]);
+  jstring path = to_jstring(env, jni, argv[2]);
+  jbyteArray bytes = NULL;
+  if (is_buffer) {
+    void *data;
+    size_t len;
+    err = js_get_arraybuffer_info(env, argv[3], &data, &len);
+    assert(err == 0);
+    bytes = jni->NewByteArray((jsize) len);
+    jni->SetByteArrayRegion(bytes, 0, (jsize) len, (const jbyte *) data);
+  }
+
+  jmethodID begin = jni->GetStaticMethodID(docs_class_ref, "begin", "(ILjava/lang/String;Ljava/lang/String;[B)V");
+  jni->CallStaticVoidMethod(docs_class_ref, begin, (jint) op, tree, path, bytes);
+  if (bytes != NULL) jni->DeleteLocalRef(bytes);
+  jni->DeleteLocalRef(path);
+  jni->DeleteLocalRef(tree);
+  rethrow(env, jni);
+
+  return undefined(env);
+}
+
+static js_value_t *
+bare_file_picker_android_docs_state(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  WITH_JNI
+
+  jint state = jni->CallStaticIntMethod(docs_class_ref, jni->GetStaticMethodID(docs_class_ref, "state", "()I"));
+
+  js_value_t *result;
+  err = js_create_int32(env, state, &result);
+  assert(err == 0);
+  return result;
+}
+
+static js_value_t *
+docs_string(js_env_t *env, const char *name) {
+  WITH_JNI
+
+  jstring value = (jstring) jni->CallStaticObjectMethod(docs_class_ref, jni->GetStaticMethodID(docs_class_ref, name, "()Ljava/lang/String;"));
+  js_value_t *result = from_jstring(env, jni, value);
+  if (value != NULL) jni->DeleteLocalRef(value);
+  return result;
+}
+
+static js_value_t *
+bare_file_picker_android_docs_error(js_env_t *env, js_callback_info_t *info) {
+  return docs_string(env, "error");
+}
+
+static js_value_t *
+bare_file_picker_android_docs_text(js_env_t *env, js_callback_info_t *info) {
+  return docs_string(env, "text");
+}
+
+// docsData(): a read's bytes as an ArrayBuffer, or null if there was no file.
+static js_value_t *
+bare_file_picker_android_docs_data(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  WITH_JNI
+
+  jbyteArray bytes = (jbyteArray) jni->CallStaticObjectMethod(docs_class_ref, jni->GetStaticMethodID(docs_class_ref, "data", "()[B"));
+
+  js_value_t *result;
+  if (bytes == NULL) {
+    err = js_get_null(env, &result);
+    assert(err == 0);
+    return result;
+  }
+
+  jsize len = jni->GetArrayLength(bytes);
+  void *data;
+  err = js_create_arraybuffer(env, (size_t) len, &data, &result);
+  assert(err == 0);
+  jni->GetByteArrayRegion(bytes, 0, len, (jbyte *) data);
+  jni->DeleteLocalRef(bytes);
+
+  return result;
+}
+
+static js_value_t *
+bare_file_picker_android_docs_clear(js_env_t *env, js_callback_info_t *info) {
+  WITH_JNI
+
+  jni->CallStaticVoidMethod(docs_class_ref, jni->GetStaticMethodID(docs_class_ref, "clear", "()V"));
+  return undefined(env);
+}
+
 static js_value_t *
 bare_file_picker_android_exports(js_env_t *env, js_value_t *exports) {
   int err;
@@ -298,6 +412,12 @@ bare_file_picker_android_exports(js_env_t *env, js_value_t *exports) {
     auto app = get_application(jni);
     jmethodID init = jni->GetStaticMethodID(bridge_class_ref, "init", "(Landroid/app/Application;)V");
     jni->CallStaticVoidMethod(bridge_class_ref, init, (jobject) app);
+
+    jclass docs_class = load_app_class(jni, "bare.file.picker.android.Docs");
+    docs_class_ref = (jclass) jni->NewGlobalRef(docs_class);
+    jni->DeleteLocalRef(docs_class);
+    jmethodID docs_init = jni->GetStaticMethodID(docs_class_ref, "init", "(Landroid/app/Application;)V");
+    jni->CallStaticVoidMethod(docs_class_ref, docs_init, (jobject) app);
   }
 
 #define V(name, fn) \
@@ -318,6 +438,12 @@ bare_file_picker_android_exports(js_env_t *env, js_value_t *exports) {
   V("error", bare_file_picker_android_error)
   V("data", bare_file_picker_android_data)
   V("clear", bare_file_picker_android_clear)
+  V("docsBegin", bare_file_picker_android_docs_begin)
+  V("docsState", bare_file_picker_android_docs_state)
+  V("docsError", bare_file_picker_android_docs_error)
+  V("docsText", bare_file_picker_android_docs_text)
+  V("docsData", bare_file_picker_android_docs_data)
+  V("docsClear", bare_file_picker_android_docs_clear)
 #undef V
 
   return exports;

@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isRedirect } from '@sveltejs/kit'
 import { zipSync, strToU8 } from 'fflate'
-import { createBook, getAllBooks, getCoverImage, putCover, updateBook } from '../../src/lib/server/books.ts'
+import { createBook, deleteBook, getAllBooks, getCoverImage, putCover, updateBook } from '../../src/lib/server/books.ts'
 import { packBackup, unpackBackup, isZip, backupFileName } from '../../src/lib/server/backup.ts'
-import { readFolder, imageType } from '../../src/lib/server/folder.ts'
+import { readFolder, imageType, treeName } from '../../src/lib/server/folder.ts'
+import b4a from 'b4a'
 import { ZipJob } from '../../src/lib/server/zip.ts'
 import { actions, load } from '../../src/routes/library/+page.server.ts'
 import { GET as status } from '../../src/routes/api/backup/+server.ts'
@@ -17,7 +18,7 @@ import { useApp, form, thrown } from './helpers.ts'
 
 const picker = vi.hoisted(() => ({
 	available: false,
-	folder: null as { uri: string; path: string | null } | null,
+	folder: null as { uri: string; name: string | null; path: string | null } | null,
 	saved: [] as { name: string; type: string; data: Uint8Array }[],
 	save: true
 }))
@@ -26,6 +27,7 @@ vi.mock('holebooks-file-picker', () => ({
 	pickerAvailable: () => picker.available,
 	pickFile: async () => null,
 	pickFolder: async () => picker.folder,
+	docs: null,
 	saveFile: async (name: string, type: string, data: Uint8Array) => {
 		if (!picker.save) return null
 		picker.saved.push({ name, type, data })
@@ -46,6 +48,31 @@ async function library() {
 
 function act(name: keyof typeof actions, fields: Record<string, string> = {}) {
 	return (actions[name] as (e: unknown) => Promise<unknown>)({ request: form(fields), locals: ctx.locals })
+}
+
+// Android's documents, as a map of paths to bytes.
+function fakeDocs() {
+	const docs = {
+		files: new Map<string, Uint8Array>(),
+		writes: 0,
+		fail: null as string | null,
+		async write(_tree: string, path: string, data: Uint8Array) {
+			if (docs.fail) throw new Error(docs.fail)
+			docs.writes++
+			docs.files.set(path, new Uint8Array(data))
+		},
+		async delete(_tree: string, path: string) {
+			docs.files.delete(path)
+		},
+		async list(_tree: string, dir: string) {
+			if (docs.fail) throw new Error(docs.fail)
+			return [...docs.files.keys()].filter((p) => p.startsWith(dir + '/')).map((p) => p.slice(dir.length + 1))
+		},
+		async read(_tree: string, path: string) {
+			return docs.files.get(path) ?? null
+		}
+	}
+	return docs
 }
 
 async function tmp() {
@@ -231,22 +258,59 @@ describe('a copy in a folder', () => {
 		expect(await act('restoreFolder')).toMatchObject({ status: 400, data: { message: 'No folder is set up' } })
 	})
 
-	test('on the phone the folder is chosen, and one that isn’t on the phone is refused', async () => {
+	test('on the phone a chosen folder is written through its URI, a cloud app’s too, and kept up to date', async () => {
+		const { dune, piranesi } = await library()
+		const docs = fakeDocs()
+		// Left from an earlier copy: removed, as the library has no such book.
+		docs.files.set('Holebooks/books/old.json', strToU8('{}'))
+		ctx.app.folder.docs = docs
 		picker.available = true
-		const dir = await tmp()
 		try {
-			picker.folder = { uri: 'content://x/tree/cloud%3Aa', path: null }
-			expect(await act('folder')).toMatchObject({ status: 400 })
 			picker.folder = null
 			expect(await act('folder')).toEqual({ cancelled: true })
-			picker.folder = { uri: 'content://x', path: dir }
+			picker.folder = { uri: 'content://proton/tree/root%2Fbackups', name: 'Proton Drive › Backups', path: null }
 			expect(await act('folder')).toEqual({ syncing: true })
-			expect(ctx.app.folder.path).toBe(join(dir, 'Holebooks'))
 			await ctx.app.folder.sync()
+			expect([...docs.files.keys()].sort()).toEqual([
+				`Holebooks/books/${dune.id}.json`,
+				`Holebooks/books/${piranesi.id}.json`,
+				`Holebooks/covers/${dune.id}`
+			].sort())
+			expect(JSON.parse(b4a.toString(docs.files.get(`Holebooks/books/${dune.id}.json`)!)).title).toBe('Dune')
+			expect(docs.files.get(`Holebooks/covers/${dune.id}`)).toEqual(JPEG)
+			const page = (await load({ locals: ctx.locals } as never)) as { folder: { path: string; state: string } }
+			expect(page.folder).toMatchObject({ path: 'Proton Drive › Backups › Holebooks', state: 'synced' })
+
+			// Only what changed is written again.
+			docs.writes = 0
+			await updateBook(ctx.app.db!, dune.id, { progress: 50 })
+			await ctx.app.folder.sync()
+			expect(docs.writes).toBe(1)
+			expect(JSON.parse(b4a.toString(docs.files.get(`Holebooks/books/${dune.id}.json`)!)).progress).toBe(50)
+
+			await deleteBook(ctx.app.db!, piranesi.id)
+			await ctx.app.folder.sync()
+			expect(docs.files.has(`Holebooks/books/${piranesi.id}.json`)).toBe(false)
+
+			// And it reads back, cover included.
+			const books = await ctx.app.folder.read()
+			expect(books.map((b) => b.title)).toEqual(['Dune'])
+			expect(books[0].cover?.contentType).toBe('image/jpeg')
 		} finally {
 			picker.available = false
-			await rm(dir, { recursive: true, force: true })
+			picker.folder = null
+			await ctx.app.folder.stop()
 		}
+	})
+
+	test('a chosen folder that can’t be written says so on the page', async () => {
+		await library()
+		const docs = fakeDocs()
+		docs.fail = 'java.io.FileNotFoundException: gone'
+		ctx.app.folder.docs = docs
+		await expect(ctx.app.folder.startTree('content://x/tree/primary%3ABackups')).rejects.toThrow('gone')
+		expect(ctx.app.folder.status()).toMatchObject({ path: 'Backups › Holebooks', state: 'failed', error: 'java.io.FileNotFoundException: gone' })
+		await ctx.app.folder.stop()
 	})
 
 	test('Documents is offered without choosing: the copy goes in Documents/Holebooks', async () => {
@@ -286,6 +350,8 @@ test('a folder chosen on Android maps to its path on the phone', () => {
 		'/storage/emulated/0/Documents/Books'
 	)
 	expect(treeUriToPath('content://com.android.externalstorage.documents/tree/primary%3A')).toBe('/storage/emulated/0')
+	expect(treeName('content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FBooks')).toBe('Books')
+	expect(treeName('content://x/tree/primary%3A')).toBe('the chosen folder')
 	expect(treeUriToPath('content://x/tree/1A2B-3C4D%3AMusic')).toBe('/storage/1A2B-3C4D/Music')
 	expect(treeUriToPath('content://com.google.drive/tree/abc')).toBe(null)
 	expect(treeUriToPath('content://x/document/1')).toBe(null)

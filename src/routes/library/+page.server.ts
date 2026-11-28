@@ -6,7 +6,6 @@ import b4a from 'b4a'
 import { getAllBooks } from '$lib/server/books'
 import { importLibrary } from '$lib/server/library'
 import { isZip, unpackBackup } from '$lib/server/backup'
-import { readFolder } from '$lib/server/folder'
 import { ZipJob } from '$lib/server/zip'
 import { parseLibrary, coversMessage, type ExportedBook } from '$lib/library'
 import { pickerAvailable, pickFile, pickFolder, saveFile } from 'holebooks-file-picker'
@@ -66,15 +65,18 @@ export const actions: Actions = {
 		return importFile(locals, file.data, data.get('replace') === 'on')
 	},
 
-	// Keep a copy of the library in a folder from now on: Documents, one chosen
-	// on Android, or one typed elsewhere. The first copy runs in the background; the page shows it.
+	// Keep a copy of the library in a folder from now on: Documents; on Android
+	// any folder the chooser offers, cloud apps' too; elsewhere one typed. The
+	// first copy runs in the background; the page shows it.
 	folder: async ({ request, locals }) => {
 		const data = await request.formData()
-		let dir: string
+		const folder = locals.app!.folder
 		if (data.get('documents') === 'on') {
 			// Documents/Holebooks, which the app can write to without asking.
-			dir = defaultFolder()
-		} else if (pickerAvailable()) {
+			folder.start(defaultFolder()).catch(noop)
+			return { syncing: true }
+		}
+		if (pickerAvailable()) {
 			let picked
 			try {
 				picked = await pickFolder()
@@ -82,17 +84,16 @@ export const actions: Actions = {
 				return fail(500, { folderMessage: `Couldn’t choose a folder: ${reason(err)}` })
 			}
 			if (picked === null) return { cancelled: true }
-			if (picked.path === null) {
-				return fail(400, { folderMessage: 'That folder isn’t on this phone. Choose one on its storage, such as Documents.' })
-			}
-			dir = picked.path
-		} else {
-			dir = String(data.get('path') ?? '').trim()
-			if (!dir) return fail(400, { folderMessage: 'Type the folder to keep the copy in' })
-			if (dir.startsWith('~')) dir = path.join(os.homedir(), dir.slice(1))
-			if (!path.isAbsolute(dir)) return fail(400, { folderMessage: 'Type the whole path, starting from /' })
+			// Written through Android's documents, so it works wherever the folder
+			// lives, a cloud app included.
+			folder.startTree(picked.uri, picked.name).catch(noop)
+			return { syncing: true }
 		}
-		locals.app!.folder.start(dir).catch(noop)
+		let dir = String(data.get('path') ?? '').trim()
+		if (!dir) return fail(400, { folderMessage: 'Type the folder to keep the copy in' })
+		if (dir.startsWith('~')) dir = path.join(os.homedir(), dir.slice(1))
+		if (!path.isAbsolute(dir)) return fail(400, { folderMessage: 'Type the whole path, starting from /' })
+		folder.start(dir).catch(noop)
 		return { syncing: true }
 	},
 
@@ -109,11 +110,11 @@ export const actions: Actions = {
 	// Bring the library back from its folder.
 	restoreFolder: async ({ request, locals }) => {
 		const replace = (await request.formData()).get('replace') === 'on'
-		const dir = locals.app!.folder.path
-		if (dir === null) return fail(400, { message: 'No folder is set up' })
+		const folder = locals.app!.folder
+		if (!folder.on) return fail(400, { message: 'No folder is set up' })
 		let books
 		try {
-			books = await readFolder(dir)
+			books = await folder.read()
 		} catch (err) {
 			return fail(400, { message: reason(err) })
 		}

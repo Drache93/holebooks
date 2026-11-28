@@ -18,3 +18,6 @@ export async function saveFile() {
 export async function pickFolder() {
   throw new Error('No folder chooser here')
 }
+
+// Only Android hands out folders by URI.
+export const docs = null

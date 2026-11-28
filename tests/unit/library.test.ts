@@ -14,7 +14,8 @@ const picker = vi.hoisted(() => ({
 
 vi.mock('holebooks-file-picker', () => ({
 	pickerAvailable: () => picker.available,
-	pickFile: (types: string[]) => picker.pick(types)
+	pickFile: (types: string[]) => picker.pick(types),
+	docs: null
 }))
 
 const ctx = useApp()
