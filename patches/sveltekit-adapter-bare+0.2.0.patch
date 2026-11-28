@@ -1,13 +1,79 @@
 diff --git a/node_modules/sveltekit-adapter-bare/files/index.js b/node_modules/sveltekit-adapter-bare/files/index.js
-index a77eb65..c38a2b1 100644
+index a77eb65..869ad2b 100644
 --- a/node_modules/sveltekit-adapter-bare/files/index.js
 +++ b/node_modules/sveltekit-adapter-bare/files/index.js
-@@ -1,3 +1,4 @@
+@@ -1,9 +1,11 @@
 +import './lib/crash.js'
  import http from 'bare-http1'
  import process from 'bare-process'
  import { webcrypto } from 'bare-crypto'
-@@ -63,11 +64,14 @@ server.listen(requested_port, host, () => {
+ import { Window, WebView } from 'bare-native'
+ import { command, flag } from 'paparam'
+ import { handler } from 'HANDLER'
++import { listenForBack, serveBack, closeBack } from './lib/back.js'
+ 
+ globalThis.crypto = webcrypto
+ 
+@@ -25,6 +27,7 @@ const height = Number(cmd.flags.height ?? WINDOW_HEIGHT)
+ const inspectable = cmd.flags.inspectable === true || WINDOW_INSPECTABLE
+ 
+ const server = http.createServer((req, res) => {
++  if (serveBack(req, res)) return
+   handler(req, res, () => {
+     res.statusCode = 404
+     res.end('Not Found')
+@@ -34,19 +37,28 @@ const server = http.createServer((req, res) => {
+ let win = null
+ let shuttingDown = false
+ 
+-async function shutdown() {
+-  if (shuttingDown) return
+-  shuttingDown = true
++let closing = null
+ 
+-  // Await any cleanup handlers registered by the app (e.g. in hooks.server.ts)
++// Closes everything the app holds open: its own handles (cleanup registered in
++// hooks.server.ts), the back listeners and the server. Bare can only end once
++// nothing is left open, so this also runs when Android ends the activity.
++function close() {
++  if (closing) return closing
+   const handlers = process.listeners('sveltekit:close')
+-  if (handlers.length) {
+-    await Promise.all(handlers.map((fn) => Promise.resolve().then(fn)))
+-  }
++  closing = Promise.all(handlers.map((fn) => Promise.resolve().then(fn)))
++    .catch((err) => console.error('close failed:', err))
++    .then(() => {
++      closeBack()
++      server.close()
++      server.closeAllConnections()
++    })
++  return closing
++}
+ 
+-  try {
+-    server.close()
+-  } catch {}
++async function shutdown() {
++  if (shuttingDown) return
++  shuttingDown = true
++  await close()
+   // Closing the native window handle lets the AppKit/GTK event loop exit cleanly
+   try {
+     win?._native?.close()
+@@ -54,20 +66,26 @@ async function shutdown() {
+   process.exit(0)
+ }
+ 
++Bare.on('exit', close)
+ process.on('SIGINT', shutdown)
+ process.on('SIGTERM', shutdown)
+ 
++listenForBack().catch((err) => console.error('back handler failed:', err))
++
+ server.listen(requested_port, host, () => {
+   // `port: 0` asks the OS for a free port; read the real one back so the
+   // WebView connects to the actual listening port.
    const { port } = server.address()
    console.log(`Listening on http://${host}:${port}`)
  
@@ -24,6 +90,47 @@ index a77eb65..c38a2b1 100644
  
    // AppKitWindow (macOS) emits 'will-close' when the user clicks the red X.
    // Without this the process keeps running after the window is gone.
+diff --git a/node_modules/sveltekit-adapter-bare/files/lib/back.js b/node_modules/sveltekit-adapter-bare/files/lib/back.js
+new file mode 100644
+index 0000000..44b517f
+--- /dev/null
++++ b/node_modules/sveltekit-adapter-bare/files/lib/back.js
+@@ -0,0 +1,35 @@
++// Android's back button and edge swipe. Without a handler Android ends the
++// activity, which ends Bare. Instead the page goes back in its own history: it
++// listens on /__back (an event stream) and, at its first page, asks the app to
++// close with a POST there. Elsewhere /__back isn't served.
++const clients = new Set()
++let back = null
++
++export async function listenForBack() {
++  if (Bare.platform !== 'android') return
++  back = (await import('bare-navigation-android')).default
++  back.on('back', () => {
++    if (clients.size === 0) return back.close()
++    for (const res of clients) res.write('data: back\n\n')
++  })
++}
++
++// Serves /__back, returning false for every other request.
++export function serveBack(req, res) {
++  if (back === null || req.url !== '/__back') return false
++  if (req.method === 'POST') {
++    res.end()
++    back.close()
++    return true
++  }
++  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' })
++  res.write(': listening\n\n')
++  clients.add(res)
++  res.on('close', () => clients.delete(res))
++  return true
++}
++
++export function closeBack() {
++  for (const res of clients) res.end()
++  clients.clear()
++}
 diff --git a/node_modules/sveltekit-adapter-bare/files/lib/crash.js b/node_modules/sveltekit-adapter-bare/files/lib/crash.js
 new file mode 100644
 index 0000000..ebc522f

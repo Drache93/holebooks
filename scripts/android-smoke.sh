@@ -31,10 +31,24 @@ done
 # Give the page time to load, then check the app is still up.
 sleep 10
 pid=$(adb shell pidof $app | tr -d '\r')
+adb exec-out screencap -p > out/android.png
+
+# Back on the first page closes the app. Bare has to shut down cleanly: a
+# crash here is what an edge swipe did in v0.4.
+closed=skip
+if [ -n "$pid" ]; then
+  adb shell input keyevent KEYCODE_BACK
+  closed=no
+  i=0
+  while [ $i -lt 20 ]; do
+    if [ -z "$(adb shell pidof $app | tr -d '\r')" ]; then closed=yes; break; fi
+    sleep 1
+    i=$((i + 1))
+  done
+fi
 
 adb logcat -d > out/logcat.txt
 adb logcat -d -b crash > out/logcat-crash.txt
-adb exec-out screencap -p > out/android.png
 
 echo "--- crash buffer"
 cat out/logcat-crash.txt
@@ -45,7 +59,15 @@ if [ -z "$pid" ]; then
   echo "FAIL: the app is not running"
   exit 1
 fi
+if grep -q "$app" out/logcat-crash.txt || grep -q "ANR in $app" out/logcat.txt; then
+  echo "FAIL: the app crashed or stopped responding when back closed it"
+  exit 1
+fi
+if [ "$closed" = no ]; then
+  echo "FAIL: back on the first page didn't close the app"
+  exit 1
+fi
 if [ "$ready" != yes ]; then
   echo "WARN: no 'holebooks ready' in the log after ${wait}s (console output may not reach logcat)"
 fi
-echo "OK: the app started (pid $pid) and stayed up"
+echo "OK: the app started (pid $pid), stayed up, and back closed it cleanly"

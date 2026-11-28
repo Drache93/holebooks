@@ -14,6 +14,7 @@ npx bare-build build/index.js \
   --runtime bare-native/runtime \
   --name Holebooks \
   --icon holebooks.png \
+  --defer bare-navigation-android \
   --out "$out"
 
 app=$(find "$out" -maxdepth 2 -name '*.app' | head -1)
