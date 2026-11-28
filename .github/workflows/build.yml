@@ -26,6 +26,9 @@ jobs:
           java-version: 21
       - name: Android SDK platform and build tools
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      # The app's own addons (packages/), compiled here: they aren't on npm.
+      - name: Native addons
+        run: sh scripts/build-addons.sh
       - name: Dependencies against npm
         run: node -e "const p=require('./package.json');for(const [n,r] of Object.entries({...p.dependencies,...p.devDependencies}))console.log(n,r)" | while read n r; do echo "$n $r latest $(npm view $n version)"; done
       - run: npm ci
@@ -62,6 +65,9 @@ jobs:
           java-version: 21
       - name: Android SDK platform and build tools
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      # The app's own addons (packages/), compiled here: they aren't on npm.
+      - name: Native addons
+        run: sh scripts/build-addons.sh
       - name: Hardware acceleration for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

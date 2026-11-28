@@ -168,3 +168,12 @@ function today(): string {
 function withoutUndefined<T extends object>(o: T): T {
 	return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
 }
+
+// What the shelf says after an import: how many books came in, and how many
+// already there were updated.
+export function importedMessage(added: number, updated: number): string {
+	const books = (n: number) => `${n} ${n === 1 ? 'book' : 'books'}`
+	if (added === 0 && updated > 0) return `Updated ${books(updated)}`
+	if (updated === 0) return `Imported ${books(added)}`
+	return `Imported ${books(added)}, updated ${updated}`
+}

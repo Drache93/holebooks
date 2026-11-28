@@ -6,9 +6,16 @@ const run = Date.now().toString(36)
 
 async function importText(page: Page, text: string, opts: { replace?: boolean } = {}) {
 	await page.goto('/library')
+	await page.waitForLoadState('networkidle')
 	await page.locator('.import-text').fill(text)
 	if (opts.replace) await page.locator('.replace-box').check()
 	await page.locator('.import-btn').click()
+}
+
+// A successful import ends on the shelf, which says what came in.
+async function expectImported(page: Page, message: string | RegExp) {
+	await expect(page).toHaveURL(/\/\?added=\d+&updated=\d+$/)
+	await expect(page.locator('.toast')).toContainText(message)
 }
 
 test.describe('Library — export', () => {
@@ -58,8 +65,7 @@ test.describe('Library — import', () => {
 
 	test('pasting a file adds its books to the shelf', async ({ page }) => {
 		await importText(page, file)
-		await expect(page.locator('.msg.ok')).toContainText('Added 1 book, updated 0')
-		await page.locator('.msg.ok a').click()
+		await expectImported(page, 'Imported 1 book')
 		const card = page.locator('.rc').filter({ hasText: title })
 		await expect(card).toBeVisible()
 		await expect(card.locator('.rc-pp')).toContainText('91')
@@ -68,8 +74,7 @@ test.describe('Library — import', () => {
 	test('importing the same book again updates it rather than adding it twice', async ({ page }) => {
 		const again = file.replace('"pagesRead":91', '"pagesRead":120')
 		await importText(page, again)
-		await expect(page.locator('.msg.ok')).toContainText('Added 0 books, updated 1')
-		await page.goto('/')
+		await expectImported(page, 'Updated 1 book')
 		const card = page.locator('.rc').filter({ hasText: title })
 		await expect(card).toHaveCount(1)
 		await expect(card.locator('.rc-pp')).toContainText('120')
@@ -80,7 +85,7 @@ test.describe('Library — import', () => {
 		await importText(page, JSON.stringify([
 			{ title: t, author: 'Jean-Luc Picard', status: 'read', rating: 5, totalPages: 280, dateStarted: '2026-10-31', dateRead: '2026-10-31', notes: 'Brings together all the stories really nicely' }
 		]))
-		await expect(page.locator('.msg.ok')).toContainText('Added 1 book')
+		await expectImported(page, 'Imported 1 book')
 		await page.goto('/?year=2026')
 		await page.locator('.tile').filter({ hasText: t }).click()
 		await expect(page.locator('.status-pill')).toHaveText(/finished/i)
@@ -91,14 +96,16 @@ test.describe('Library — import', () => {
 	test('choosing a file imports it', async ({ page }) => {
 		const t = `Empireland ${run}`
 		await page.goto('/library')
+		await page.waitForLoadState('networkidle')
+		await expect(page.locator('.picker-name')).toHaveText('No file chosen')
 		await page.locator('.file-input').setInputFiles({
 			name: 'library.json',
 			mimeType: 'application/json',
 			buffer: Buffer.from(JSON.stringify([{ title: t, author: 'Sathnam Sanghera' }]))
 		})
+		await expect(page.locator('.picker-name')).toHaveText('library.json')
 		await page.locator('.import-btn').click()
-		await expect(page.locator('.msg.ok')).toContainText('Added 1 book')
-		await page.goto('/')
+		await expectImported(page, 'Imported 1 book')
 		await expect(page.locator('.tile-title').filter({ hasText: t })).toBeVisible()
 	})
 
@@ -119,14 +126,42 @@ test.describe('Library — import', () => {
 		const t = `Only Book ${run}`
 
 		await importText(page, JSON.stringify([{ title: t, author: 'Nobody', status: 'reading', pagesRead: 1, totalPages: 10 }]), { replace: true })
-		await expect(page.locator('.msg.ok')).toContainText('Added 1 book')
-		await page.goto('/')
+		await expectImported(page, 'Imported 1 book')
 		await expect(page.locator('.rc, .tile')).toHaveCount(1)
 		await expect(page.locator('.rc-title')).toHaveText(t)
 
 		await importText(page, backup, { replace: true })
-		await expect(page.locator('.msg.ok')).toContainText(`Added ${count} books`)
+		await expectImported(page, `Imported ${count} books`)
 		const restored = await (await request.get('/api/library')).json()
-		expect(restored.books).toEqual(JSON.parse(backup).books)
+		// A book the backup has no cover for may have gained one from Open
+		// Library since; everything else comes back as it was.
+		type Saved = { cover?: unknown; coverUrl?: string }
+		const before: Saved[] = JSON.parse(backup).books
+		const asSaved = (b: Saved, i: number) => (before[i].cover ? b : { ...b, cover: undefined, coverUrl: before[i].coverUrl })
+		expect(restored.books.map(asSaved)).toEqual(before)
+	})
+
+	test('the toast goes when dismissed, and a reload doesn’t bring it back', async ({ page }) => {
+		await importText(page, JSON.stringify([{ title: `Toast ${run}`, author: 'Nobody' }]))
+		await expectImported(page, 'Imported 1 book')
+		await page.getByRole('button', { name: 'Dismiss' }).click()
+		await expect(page.locator('.toast')).toHaveCount(0)
+		await expect(page).toHaveURL(/\/$/)
+		await page.reload()
+		await expect(page.locator('.toast')).toHaveCount(0)
+	})
+
+	test('a book with no cover gets one from Open Library', async ({ page, request }) => {
+		const t = `Dune ${run}`
+		await importText(page, JSON.stringify([{ title: t, author: 'Frank Herbert' }]))
+		await expectImported(page, 'Imported 1 book')
+		await expect
+			.poll(async () => {
+				const file = await (await request.get('/api/library')).json()
+				return file.books.find((b: { title: string }) => b.title === t)?.coverUrl
+			})
+			.toMatch(/\/b\/id\/42-M\.jpg$/)
+		await page.reload()
+		await expect(page.locator('.tile').filter({ hasText: t }).locator('img')).toBeVisible()
 	})
 })

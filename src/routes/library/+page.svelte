@@ -9,6 +9,7 @@
 	let exported = $state('')
 	let copied = $state(false)
 	let busy = $state(false)
+	let chosen = $state('')
 
 	async function showFile() {
 		const res = await fetch('/api/library')
@@ -76,10 +77,33 @@
 						}
 					}}
 				>
-					<label class="field">
-						<span>Library file</span>
-						<input type="file" name="file" accept="application/json,.json" class="file-input" />
-					</label>
+					{#if data.canPick}
+						<div class="field">
+							<span>Library file</span>
+							<button type="submit" formaction="?/pick" formnovalidate class="btn pick-btn" disabled={busy}>
+								<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+									<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+								</svg>
+								Choose a file and import it
+							</button>
+						</div>
+					{:else}
+						<div class="field">
+							<span id="file-label">Library file</span>
+							<label class="picker">
+								<input
+									type="file"
+									name="file"
+									accept="application/json,.json"
+									class="file-input"
+									aria-labelledby="file-label"
+									onchange={(e) => (chosen = e.currentTarget.files?.[0]?.name ?? '')}
+								/>
+								<span class="btn picker-btn" aria-hidden="true">Choose file</span>
+								<span class="picker-name" class:empty={!chosen}>{chosen || 'No file chosen'}</span>
+							</label>
+						</div>
+					{/if}
 					<label class="field">
 						<span>Or paste the file's text</span>
 						<textarea name="text" rows="5" class="file-text import-text" placeholder={'{ "books": [ … ] }'}></textarea>
@@ -95,11 +119,6 @@
 
 				{#if form?.message}
 					<p class="msg error" role="alert">{form.message}</p>
-				{:else if form?.imported}
-					<p class="msg ok" role="status">
-						Added {form.added} {form.added === 1 ? 'book' : 'books'}, updated {form.updated}.
-						<a href="/">See your shelf</a>
-					</p>
 				{/if}
 			</section>
 		</div>
@@ -224,8 +243,55 @@
 		color: var(--text-2);
 	}
 
+	.picker {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 6px;
+		border: 1px dashed var(--border);
+		border-radius: var(--r-sm);
+		background: var(--surface-2);
+		cursor: pointer;
+	}
+
+	/* The real input stays in the page, so forms, focus and screen readers work,
+	   and the styled button stands in for it. */
 	.file-input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		opacity: 0;
+		cursor: pointer;
+	}
+
+	.picker:focus-within {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 3px var(--accent-dim);
+	}
+
+	.pick-btn {
+		gap: 8px;
+		align-self: flex-start;
+	}
+
+	.picker-btn {
+		flex-shrink: 0;
+		background: var(--surface);
+	}
+
+	.picker-name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 		font-size: 0.875rem;
+		font-weight: 500;
+		color: var(--text);
+	}
+
+	.picker-name.empty {
 		color: var(--text-2);
 	}
 
@@ -253,17 +319,6 @@
 		font-size: 0.875rem;
 		padding: 10px 12px;
 		border-radius: var(--r-sm);
-	}
-
-	.msg.ok {
-		background: var(--green-dim);
-		color: var(--text);
-	}
-
-	.msg.ok a {
-		color: var(--accent);
-		font-weight: 600;
-		margin-left: 4px;
 	}
 
 	.msg.error {
