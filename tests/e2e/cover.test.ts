@@ -26,10 +26,7 @@ test.describe('Cover image caching', () => {
 		await expect(page.locator(`img[src="/api/books/${id}/cover"]`)).toBeVisible()
 	})
 
-	// Privacy and offline gap: a book with no kept cover asks
-	// covers.openlibrary.org by title, from the phone, every time it's shown
-	// (and that URL form isn't one Open Library serves).
-	test.fail('a book without a cover asks nothing of Open Library', async ({ page, outside }) => {
+	test('a book without a cover asks nothing of Open Library', async ({ page, outside }) => {
 		const id = await addBook(page.request, { title: title('Private') })
 		await page.goto(`/book/${id}`)
 		await expect(page.locator('.cover-initials')).toBeVisible()

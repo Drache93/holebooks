@@ -22,11 +22,18 @@ export const actions: Actions = {
 		const isbn = String(data.get('isbn') ?? '').trim() || undefined
 		const coverUrl = String(data.get('coverUrl') ?? '').trim() || undefined
 
+		const today = new Date().toISOString().slice(0, 10)
+		const finished = String(data.get('dateRead') ?? '').trim() || today
 		const book = await createBook(db, {
 			title,
 			author,
 			status: status as 'reading' | 'read' | 'planned',
 			progress: status === 'read' ? 100 : 0,
+			// A book already read needs a finish date (today unless given), or
+			// it would show in no year on the shelf.
+			pagesRead: status === 'read' ? totalPages : undefined,
+			dateRead: status === 'read' ? finished : undefined,
+			dateStarted: status === 'reading' ? today : undefined,
 			totalPages,
 			genre,
 			isbn,

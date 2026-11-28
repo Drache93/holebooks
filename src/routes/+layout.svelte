@@ -1,4 +1,8 @@
 <script lang="ts">
+    // Fonts ship with the app, so it looks the same offline and asks no one.
+    import "@fontsource-variable/outfit";
+    import "@fontsource-variable/lora";
+    import "@fontsource-variable/lora/wght-italic.css";
     import "../app.css";
     import { provideTheme, type ThemeState } from "$lib/theme";
 

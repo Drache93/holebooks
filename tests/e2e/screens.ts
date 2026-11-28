@@ -23,6 +23,15 @@ export const SCREENS: Screen[] = [
 			await p.locator('.result-btn').first().waitFor()
 		}
 	},
+	{
+		name: 'add a book, no search results',
+		path: '/add',
+		open: async (p) => {
+			await p.getByPlaceholder('Search by title, author, or ISBN…').fill('zzzz no such book')
+			await p.getByRole('status').waitFor()
+		}
+	},
+	{ name: 'add a book, already read', path: '/add', open: (p) => p.getByText('Already Read').click() },
 	{ name: 'book being read', path: '/book/1' },
 	{
 		name: 'book being read, every panel open',

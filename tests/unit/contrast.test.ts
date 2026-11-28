@@ -42,16 +42,9 @@ const PAIRS: [string, string, number][] = [
 	['green', 'surface', 4.5]
 ]
 
-// Below AA today, so each is a UX gap: text-4 holds real words (empty
-// states, page counts, the search placeholder; 2.5:1 light, 3.6:1 dark),
-// text-3 on the page background is 4.4:1, and green is the "Saved" text
-// (3.3:1). Fixing a colour makes its line fail here: then delete the line.
-const KNOWN_LOW = new Set([
-	'light: text-3 on bg',
-	'light: text-4 on surface',
-	'light: green on surface',
-	'dark: text-4 on surface'
-])
+// Pairs below AA, while a fix is pending. Fixing one makes its line fail
+// here: then delete the line.
+const KNOWN_LOW = new Set<string>([])
 
 for (const [name, palette] of Object.entries(palettes)) {
 	describe(`${name} palette`, () => {

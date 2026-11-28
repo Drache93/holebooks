@@ -95,8 +95,7 @@ describe('updateProgress', () => {
 		expect(isActionFailure(res) && res.status).toBe(404)
 	})
 
-	// UX gap: the manual box takes any number, so "250 of 200 pages" can be saved.
-	test.fails('pages read cannot pass the page count', async () => {
+	test('pages read cannot pass the page count', async () => {
 		const book = await add()
 		await act('updateProgress', book.id, { pagesRead: 250 })
 		expect((await reread(book.id)).pagesRead).toBeLessThanOrEqual(200)
@@ -120,8 +119,21 @@ describe('startReading and stopReading', () => {
 		expect((await reread(book.id)).status).toBe('planned')
 	})
 
-	// UX gap: pausing wipes where you were; starting again begins at page 0.
-	test.fails('stopping keeps the page you got to', async () => {
+	test('a finished book started again begins at page 0', async () => {
+		const book = await add({ status: 'read', progress: 100, pagesRead: 200, dateRead: '2026-01-01' })
+		await act('startReading', book.id)
+		const after = await reread(book.id)
+		expect(after.status).toBe('reading')
+		expect(after.pagesRead ?? 0).toBe(0)
+		expect(after.progress).toBe(0)
+	})
+
+	test('starting an unknown book is a 404 failure', async () => {
+		const res = await act('startReading', 'nope')
+		expect(isActionFailure(res) && res.status).toBe(404)
+	})
+
+	test('stopping keeps the page you got to', async () => {
 		const book = await add({ pagesRead: 80, progress: 40 })
 		await act('stopReading', book.id)
 		await act('startReading', book.id)
@@ -140,6 +152,17 @@ describe('markRead', () => {
 		expect(after.dateRead).toBe(today())
 	})
 
+	test('finishing an unknown book is a 404 failure', async () => {
+		const res = await act('markRead', 'nope')
+		expect(isActionFailure(res) && res.status).toBe(404)
+	})
+
+	test('a book without a page count keeps the pages it had', async () => {
+		const book = await add({ totalPages: undefined, pagesRead: 30 })
+		await act('markRead', book.id)
+		expect((await reread(book.id)).pagesRead).toBe(30)
+	})
+
 	test('takes another finish date, and no rating', async () => {
 		const book = await add()
 		await act('markRead', book.id, { dateRead: '2026-03-04' })
@@ -148,9 +171,7 @@ describe('markRead', () => {
 		expect(after.rating).toBeUndefined()
 	})
 
-	// Bug: finishing leaves pagesRead where it was, so this year's page count
-	// on the shelf counts 120 of the book's 200 pages.
-	test.fails('a finished book counts all its pages in the year', async () => {
+	test('a finished book counts all its pages in the year', async () => {
 		const book = await add({ pagesRead: 120, progress: 60 })
 		await act('markRead', book.id)
 		const stats = computeYearStats(await getAllBooks(ctx.app.db!))
@@ -166,8 +187,7 @@ describe('saveNotes', () => {
 		expect((await reread(book.id)).notes).toBe('Quietly devastating.')
 	})
 
-	// Bug: an empty box is sent as "no change", so notes can't be deleted.
-	test.fails('saving an empty box clears the notes', async () => {
+	test('saving an empty box clears the notes', async () => {
 		const book = await add({ notes: 'old' })
 		await act('saveNotes', book.id, { notes: '' })
 		expect((await reread(book.id)).notes).toBeUndefined()
@@ -189,8 +209,7 @@ describe('setRating', () => {
 		}
 	})
 
-	// Bug: NaN passes both bounds checks.
-	test.fails('refuses a rating that is not a number', async () => {
+	test('refuses a rating that is not a number', async () => {
 		const book = await add()
 		const res = await act('setRating', book.id, { rating: 'great' })
 		expect(isActionFailure(res) && res.status).toBe(400)
@@ -212,6 +231,24 @@ describe('editDetails', () => {
 		expect(after.totalPages).toBe(320)
 	})
 
+	test('clearing the page count removes it', async () => {
+		const book = await add()
+		await act('editDetails', book.id, { title: 'Stoner', author: 'John Williams', totalPages: '' })
+		expect((await reread(book.id)).totalPages).toBeUndefined()
+	})
+
+	test('a finished book\'s finish date can be changed', async () => {
+		const book = await add({ status: 'read', progress: 100, dateRead: '2026-05-05' })
+		await act('editDetails', book.id, { title: 'Stoner', author: 'John Williams', dateRead: '2025-12-31' })
+		expect((await reread(book.id)).dateRead).toBe('2025-12-31')
+	})
+
+	test('a negative page count is refused', async () => {
+		const book = await add()
+		const res = await act('editDetails', book.id, { title: 'Stoner', author: 'John Williams', totalPages: -3 })
+		expect(isActionFailure(res) && res.status).toBe(400)
+	})
+
 	test('title and author are required', async () => {
 		const book = await add()
 		const res = await act('editDetails', book.id, { title: '', author: 'x' })
@@ -219,8 +256,7 @@ describe('editDetails', () => {
 		expect((await reread(book.id)).title).toBe('Stoner')
 	})
 
-	// UX gap: an emptied genre or page count is ignored, so they can't be removed.
-	test.fails('clearing the genre removes it', async () => {
+	test('clearing the genre removes it', async () => {
 		const book = await add({ genre: 'Wrong' })
 		await act('editDetails', book.id, { title: 'Stoner', author: 'John Williams', genre: '' })
 		expect((await reread(book.id)).genre).toBeUndefined()

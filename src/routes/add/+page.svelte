@@ -24,21 +24,37 @@
 	let isbnInput    = $state('')
 	let coverUrl     = $state('')
 	let status       = $state('planned')
+	const today      = new Date().toISOString().slice(0, 10)
+	let finishedOn   = $state(today)
+	// What the last search came back with: results, nothing, or an error.
+	let searched     = $state<'idle' | 'done' | 'failed'>('idle')
+	let latest       = 0
 
 	let timer: ReturnType<typeof setTimeout>
 
 	function onInput() {
 		clearTimeout(timer)
-		if (query.length < 2) { candidates = []; return }
+		if (query.trim().length < 2) { candidates = []; searched = 'idle'; return }
 		timer = setTimeout(search, 400)
 	}
 
 	async function search() {
+		// Only the newest search may fill the list, however the replies arrive.
+		const n = ++latest
 		searching = true
 		try {
-			const r = await fetch(`/api/books/search?q=${encodeURIComponent(query)}`)
-			if (r.ok) candidates = await r.json()
-		} finally { searching = false }
+			const r = await fetch(`/api/books/search?q=${encodeURIComponent(query.trim())}`)
+			if (n !== latest) return
+			if (!r.ok) throw new Error(String(r.status))
+			candidates = await r.json()
+			searched = 'done'
+		} catch {
+			if (n !== latest) return
+			candidates = []
+			searched = 'failed'
+		} finally {
+			if (n === latest) searching = false
+		}
 	}
 
 	function pick(c: Candidate) {
@@ -51,6 +67,7 @@
 		coverUrl    = c.coverUrl ?? ''
 		candidates  = []
 		query       = ''
+		searched    = 'idle'
 	}
 
 	function clear() {
@@ -129,6 +146,12 @@
 						</ul>
 					{/if}
 
+					{#if !searching && searched === 'done' && candidates.length === 0}
+						<p class="search-note" role="status">No books found for “{query.trim()}”. Check the spelling, or add it by hand below.</p>
+					{:else if !searching && searched === 'failed'}
+						<p class="search-note search-failed" role="status">Couldn’t reach Open Library. You may be offline: add the book by hand below.</p>
+					{/if}
+
 					<p class="or">— or enter details manually below —</p>
 				{/if}
 			</div>
@@ -179,6 +202,13 @@
 							</label>
 						{/each}
 					</div>
+					{#if status === 'read'}
+						<div class="field finished-on">
+							<label for="f-finished">Finished on</label>
+							<input id="f-finished" name="dateRead" type="date" class="text-input"
+								max={today} bind:value={finishedOn} />
+						</div>
+					{/if}
 				</div>
 
 				<button type="submit" class="submit-btn">Add to shelf</button>
@@ -466,6 +496,20 @@
 	.two-col > * { min-width: 0; }
 
 	/* ── Status picker ── */
+	.finished-on {
+		margin-top: 14px;
+	}
+
+	.search-note {
+		margin: 12px 0 0;
+		font-size: 0.85rem;
+		color: var(--text-2);
+	}
+
+	.search-failed {
+		color: var(--danger);
+	}
+
 	.status-group {
 		display: flex;
 		flex-direction: column;
