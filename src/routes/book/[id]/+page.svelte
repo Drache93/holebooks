@@ -578,7 +578,8 @@
                             <form method="POST" action="?/delete"
                                 use:enhance={() => async ({ result, update }) => {
                                     if (result.type === 'failure' || result.type === 'error') {
-                                        showError(result.data?.message ?? 'Could not remove book')
+                                        const message = result.type === 'failure' ? result.data?.message : null
+                                        showError(String(message ?? 'Could not remove book'))
                                         return
                                     }
                                     await update()

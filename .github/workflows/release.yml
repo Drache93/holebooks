@@ -1,0 +1,127 @@
+name: Release
+# Every merge to main that changes the app is a release. The version comes from
+# the Conventional Commits since the last tag: a breaking change bumps minor
+# while we're on 0.x (major after 1.0), feat bumps minor, anything else bumps
+# patch. The first release takes the version in package.json.
+on:
+  push:
+    branches:
+      - main
+    # Nothing to release when only the docs or the README changed; they go out
+    # with the next release that changes the app.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.claude/**'
+      - '*.png'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    name: Release with APK
+    # Creates the release and its tag.
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          package-manager-cache: false
+          node-version: 22
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Next version
+        id: version
+        run: |
+          last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          if [ -z "$last" ]; then
+            next=$(node -p "require('./package.json').version")
+          else
+            log=$(git log --format='%s%n%b' "$last..HEAD")
+            IFS=. read -r major minor patch <<< "${last#v}"
+            if printf '%s\n' "$log" | grep -qE '^[a-z]+(\(.+\))?!:|^BREAKING CHANGE'; then
+              if [ "$major" = 0 ]; then minor=$((minor + 1)); patch=0
+              else major=$((major + 1)); minor=0; patch=0; fi
+            elif printf '%s\n' "$log" | grep -qE '^feat(\(.+\))?:'; then
+              minor=$((minor + 1)); patch=0
+            else
+              patch=$((patch + 1))
+            fi
+            next="$major.$minor.$patch"
+          fi
+          echo "Releasing v$next (last release: ${last:-none})"
+          echo "VERSION=$next" >> "$GITHUB_ENV"
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+      - name: Android SDK platform and build tools
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - run: npm ci
+      # A fixed, public debug key, so each build installs over the last one.
+      # Temporary: add a private release key (see README) before handing the
+      # app out widely.
+      - name: Stable debug key
+        run: mkdir -p ~/.android && cp resources/debug.keystore ~/.android/debug.keystore
+      # bare-build reads the app version from package.json; the build script
+      # writes it into the Android manifest.
+      - run: npm pkg set version="$VERSION"
+      - name: Signing key
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "SIGN=--sign --keystore $RUNNER_TEMP/release.keystore --keystore-key $KEY_ALIAS --keystore-password pass:$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "No ANDROID_KEYSTORE secret: building with the debug key, as a pre-release."
+            echo "PRERELEASE=--prerelease" >> "$GITHUB_ENV"
+          fi
+      - name: Build
+        run: scripts/build-android.sh $SIGN
+      - name: Publish release
+        # Creating the release creates the tag on the merged commit.
+        run: |
+          mv out/holebooks-android-arm64/Holebooks.apk "out/holebooks-v$VERSION.apk"
+          gh release create "v$VERSION" "out/holebooks-v$VERSION.apk" \
+            --target "$GITHUB_SHA" --title "Holebooks v$VERSION" --generate-notes $PRERELEASE
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+  macos:
+    # The macOS app, added to the release the job above made.
+    needs: release
+    runs-on: macos-latest
+    name: Add the macOS app
+    # Uploads to the release.
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          package-manager-cache: false
+          node-version: 22
+      - run: npm ci
+      - run: npm pkg set version="$VERSION"
+      - run: scripts/build-macos.sh
+      - name: Upload
+        run: |
+          mv out/holebooks-macos.zip "out/holebooks-v$VERSION-macos.zip"
+          gh release upload "v$VERSION" "out/holebooks-v$VERSION-macos.zip" --repo "$GITHUB_REPOSITORY"
