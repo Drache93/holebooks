@@ -28,7 +28,8 @@ test.describe('Shelf', () => {
 		await page.goto('/')
 		const input = page.locator('.search-input')
 		await input.fill('Piranesi')
-		await expect(page.locator('.rc-title', { hasText: 'Piranesi' })).toBeVisible()
+		// Earlier tests may have moved it from Reading to Read, so look on any shelf
+		await expect(page.locator('.rc-title, .tile-title').filter({ hasText: 'Piranesi' }).first()).toBeVisible()
 	})
 
 	test('search shows empty state for no match', async ({ page }) => {

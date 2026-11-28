@@ -21,8 +21,10 @@
 			.join('')
 	}
 
+	// default=false: Open Library answers a missing cover with 404, not a blank image,
+	// so the initials show
 	const fallbackSrc = $derived(
-		coverUrl ?? `https://covers.openlibrary.org/b/title/${encodeURIComponent(title)}-M.jpg`
+		coverUrl ?? `https://covers.openlibrary.org/b/title/${encodeURIComponent(title)}-M.jpg?default=false`
 	)
 
 	const src = $derived(

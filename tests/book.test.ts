@@ -130,6 +130,8 @@ test.describe('Book detail — notes', () => {
 		await page.locator('.rc').first().click()
 		await page.waitForURL(/\/book\//)
 		const url = page.url()
+		// Typing before the page hydrates is lost when Svelte sets the textarea's value
+		await page.waitForLoadState('networkidle')
 
 		const ta = page.locator('.notes-ta')
 		await ta.fill('A really good book.')
@@ -177,6 +179,7 @@ test.describe('Book detail — edit and delete', () => {
 		await page.locator('.rc').first().click()
 		await page.waitForURL(/\/book\//)
 		const url = page.url()
+		const original = (await page.locator('.hero-title').textContent())!.trim()
 		await page.locator('.expand-toggle').click()
 
 		const input = page.locator('#ed-title')
@@ -187,6 +190,12 @@ test.describe('Book detail — edit and delete', () => {
 		// Reload to verify persistence
 		await page.goto(url)
 		await expect(page.locator('.hero-title')).toHaveText('Updated Title')
+
+		// Put the seeded title back, so later tests still find it
+		await page.locator('.expand-toggle').click()
+		await page.locator('#ed-title').fill(original)
+		await page.locator('button:has-text("Save changes")').click()
+		await expect(page.locator('.hero-title')).toHaveText(original, { timeout: 5000 })
 	})
 
 	test('delete confirmation appears before removing', async ({ page }) => {
