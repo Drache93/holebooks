@@ -23,9 +23,12 @@ export function useTheme(): ThemeState {
 
 // The choice lives in a cookie so the server can put it on <html> before
 // the first paint (see hooks.server.ts), with no flash of the wrong theme.
+export function setTheme(state: ThemeState, theme: Theme) {
+	state.value = theme
+	document.documentElement.dataset.theme = theme
+	document.cookie = `theme=${theme}; path=/; max-age=31536000; samesite=lax`
+}
+
 export function nextTheme(state: ThemeState) {
-	const next = ORDER[(ORDER.indexOf(state.value) + 1) % ORDER.length]
-	state.value = next
-	document.documentElement.dataset.theme = next
-	document.cookie = `theme=${next}; path=/; max-age=31536000; samesite=lax`
+	setTheme(state, ORDER[(ORDER.indexOf(state.value) + 1) % ORDER.length])
 }

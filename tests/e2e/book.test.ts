@@ -2,22 +2,29 @@ import { test, expect, openBook, title } from './fixtures.ts'
 
 test.describe('Book detail — navigation', () => {
 	test('navigates from shelf to book page', async ({ page }) => {
-		await page.goto('/')
-		await page.locator('.rc').first().click()
+		await page.goto('/shelf')
+		await page.locator('.grid .tile').first().click()
 		await expect(page).toHaveURL(/\/book\//)
 		await expect(page.locator('.hero-title')).toBeVisible()
 	})
 
 	test('title in hero matches the card clicked', async ({ page }) => {
-		await page.goto('/')
-		const cardTitle = await page.locator('.rc-title').first().textContent()
-		await page.locator('.rc').first().click()
+		await page.goto('/shelf')
+		const cardTitle = await page.locator('.grid .tile .ttl').first().textContent()
+		await page.locator('.grid .tile').first().click()
 		await expect(page.locator('.hero-title')).toHaveText(cardTitle!.trim())
 	})
 
-	test('back link returns to shelf', async ({ page }) => {
+	test('back goes back to where the book was opened from', async ({ page }) => {
+		await page.goto('/shelf')
+		await page.locator('.grid .tile').first().click()
+		await page.getByRole('link', { name: 'Back' }).click()
+		await expect(page).toHaveURL('/shelf')
+	})
+
+	test('back from a book opened directly goes to Reading', async ({ page }) => {
 		await page.goto('/book/1')
-		await page.locator('.back').click()
+		await page.getByRole('link', { name: 'Back' }).click()
 		await expect(page).toHaveURL('/')
 	})
 
@@ -31,7 +38,7 @@ test.describe('Book detail — navigation', () => {
 		expect(res?.status()).toBe(404)
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('This book isn’t on your shelf')
 		await page.getByRole('link', { name: 'Back to your shelf' }).click()
-		await expect(page).toHaveURL('/')
+		await expect(page).toHaveURL('/shelf')
 	})
 })
 
@@ -205,7 +212,7 @@ test.describe('Book detail — edit and delete', () => {
 		const id = await openBook(page, { title: name })
 		await page.getByRole('button', { name: 'Remove from shelf' }).click()
 		await page.getByRole('button', { name: 'Remove', exact: true }).click()
-		await expect(page).toHaveURL('/')
+		await expect(page).toHaveURL('/shelf')
 		await expect(page.getByText(name)).toHaveCount(0)
 		expect((await page.request.get(`/book/${id}`)).status()).toBe(404)
 	})

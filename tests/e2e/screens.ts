@@ -12,8 +12,21 @@ export interface Screen {
 }
 
 export const SCREENS: Screen[] = [
-	{ name: 'shelf', path: '/' },
-	{ name: 'shelf, searched with no match', path: '/', open: (p) => p.getByPlaceholder('Search your shelf…').fill('xyznotabook') },
+	{ name: 'reading', path: '/' },
+	{ name: 'reading, finishing a book', path: '/', open: (p) => p.locator('.card button:visible', { hasText: 'Finished' }).first().click() },
+	{
+		name: 'reading, adding a book',
+		path: '/',
+		open: async (p) => {
+			await p.locator('a:visible', { hasText: /^\+/ }).first().click()
+			await p.getByLabel('Search by title, author or ISBN').fill('dune')
+			await p.getByText('Frank Herbert · 604 pages').waitFor()
+		}
+	},
+	{ name: 'shelf', path: '/shelf' },
+	{ name: 'year', path: '/year' },
+	{ name: 'settings', path: '/settings' },
+	{ name: 'shelf, searched with no match', path: '/shelf', open: (p) => p.getByPlaceholder('Search your shelf…').fill('xyznotabook') },
 	{ name: 'add a book', path: '/add' },
 	{
 		name: 'add a book, search results',

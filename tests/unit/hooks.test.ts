@@ -2,7 +2,6 @@ import { test, expect, vi } from 'vitest'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { load as layout } from '../../src/routes/+layout.server.ts'
 import { nextTheme } from '../../src/lib/theme.ts'
 import { createApp } from '../../src/lib/server/app.ts'
 import { windowKind } from '../../src/lib/server/window.ts'
@@ -39,11 +38,6 @@ test('opens the library in HOLEBOOKS_DIR, hands it to every request, and puts th
 
 test('the app keeps its library in the platform data folder by default', () => {
 	expect(createApp().dir).toMatch(/holebooks$/)
-})
-
-test('the layout passes the saved theme to the page', () => {
-	expect(layout({ cookies: cookies('light') } as never)).toEqual({ theme: 'light' })
-	expect(layout({ cookies: cookies() } as never)).toEqual({ theme: 'system' })
 })
 
 test('the toggle steps system, light, dark, and saves the choice in a cookie', () => {

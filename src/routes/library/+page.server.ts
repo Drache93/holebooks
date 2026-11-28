@@ -154,7 +154,7 @@ async function importBooks(locals: App.Locals, books: ExportedBook[], replace: b
 		return fail(500, { message: `The import stopped: ${reason(err)}` })
 	}
 	// Back to the shelf, which says what came in.
-	redirect(303, `/?added=${result.added}&updated=${result.updated}`)
+	redirect(303, `/shelf?added=${result.added}&updated=${result.updated}`)
 }
 
 // Where the folder field starts: Documents, on the phone or in the home folder.

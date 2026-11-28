@@ -31,3 +31,4 @@ test-results
 /coverage
 /.e2e-library
 /playwright-report
+/.screens-library

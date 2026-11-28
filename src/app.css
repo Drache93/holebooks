@@ -2,50 +2,50 @@
 	--font-ui:    'Outfit Variable', system-ui, sans-serif;
 	--font-serif: 'Lora Variable', Georgia, serif;
 
-	/* Paper: the page is warm paper, cards are a lighter sheet on it. */
-	--bg:        #F5F0E6;
-	--surface:   #FBF8F2;
-	--surface-2: #EFE8DB;
+	/* Plum: violet-white pages, cards a shade brighter. */
+	--bg:        #FAF8FB;
+	--surface:   #FFFFFF;
+	--surface-2: #F1EDF3;
 
 	/* Nav */
-	--nav:       #1F1A16;
-	--nav-2:     #3F3731;
+	--nav:       #1B1620;
+	--nav-2:     #3D3545;
 
-	/* Text: ink, from darkest to faintest. */
-	--text:      #1F1A16;
-	--text-2:    #3F3731;
-	--text-3:    #685D54;
-	--text-4:    #685D54;
+	/* Text, from darkest to faintest. */
+	--text:      #1B1620;
+	--text-2:    #3D3545;
+	--text-3:    #665D6E;
+	--text-4:    #665D6E;
 
-	/* Accent: oxblood, like a bookmark ribbon. */
-	--accent:       #9A3B26;
-	--accent-2:     #B5523B;
-	--accent-dim:   rgba(154, 59, 38, 0.10);
-	--accent-light: #F3E3DA;
-	--accent-border: rgba(154, 59, 38, 0.28);
+	/* Accent: plum. */
+	--accent:       #7B3F9E;
+	--accent-2:     #8E4FB3;
+	--accent-dim:   rgba(123, 63, 158, 0.09);
+	--accent-light: #F1E7F6;
+	--accent-border: rgba(123, 63, 158, 0.26);
 	--on-accent:    #FFFFFF;
 
 	/* Book detail hero */
-	--hero:      #F5F0E6;
+	--hero:      #FAF8FB;
 
 	/* Status */
-	--green:     #3F6B21;
-	--green-dim: rgba(63, 107, 33, 0.10);
-	--danger:        #B42318;
-	--danger-bg:     #FBEAE5;
-	--danger-border: #F0C4B8;
+	--green:     #2F7A3D;
+	--green-dim: rgba(47, 122, 61, 0.10);
+	--danger:        #C0262D;
+	--danger-bg:     #FDECEC;
+	--danger-border: #F5C2C4;
 
 	/* Borders: hairlines, the page's main way of dividing things. */
-	--border:    #DDD3C3;
-	--border-2:  #E8E0D3;
-	--rule:      #D3C7B4;
+	--border:    #E6E0EA;
+	--border-2:  #EFEAF2;
+	--rule:      #D9D1DE;
 
-	/* Shadows: covers cast them, paper mostly doesn't. */
+	/* Shadows: covers cast them, the page mostly doesn't. */
 	--shadow-xs: none;
-	--shadow-sm: 0 1px 2px rgba(60, 40, 20, 0.06);
-	--shadow:    0 6px 18px rgba(60, 40, 20, 0.08);
-	--shadow-lg: 0 14px 40px rgba(60, 40, 20, 0.14);
-	--shadow-book: 1px 2px 3px rgba(40, 25, 10, 0.18), 4px 10px 22px rgba(40, 25, 10, 0.16);
+	--shadow-sm: 0 1px 2px rgba(27, 22, 32, 0.06);
+	--shadow:    0 6px 18px rgba(27, 22, 32, 0.08);
+	--shadow-lg: 0 14px 40px rgba(27, 22, 32, 0.14);
+	--shadow-book: 1px 2px 3px rgba(27, 22, 32, 0.16), 4px 10px 22px rgba(27, 22, 32, 0.14);
 
 	/* Radii */
 	--r-xs: 3px;
@@ -63,48 +63,53 @@
 	   bar (data-window="mac", set in hooks.server.ts). */
 	--titlebar: 0px;
 	--inset-top: max(env(safe-area-inset-top), var(--titlebar));
+	/* Room on the left of the top bar for the Mac's traffic lights. */
+	--lights: 0px;
+	/* The height of the top bar: the Mac's is the window's title bar. */
+	--bar: 54px;
 
 	color-scheme: light;
 }
 
 :root[data-window='mac'] {
-	--titlebar: 28px;
+	--lights: 88px;
+	--bar: 52px;
 }
 
 /* Dark theme: follows the system unless the user picked light or dark
    (data-theme on <html>, set from the theme cookie in hooks.server.ts). */
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']) {
-		--bg:        #17130F;
-		--surface:   #211C17;
-		--surface-2: #2A231D;
+		--bg:        #131016;
+		--surface:   #1C1820;
+		--surface-2: #25202A;
 
-		--nav:       #F1E9DC;
-		--nav-2:     #D6CBBB;
+		--nav:       #F1ECF4;
+		--nav-2:     #D0C8D6;
 
-		--text:      #F1E9DC;
-		--text-2:    #D6CBBB;
-		--text-3:    #AEA190;
-		--text-4:    #A89A87;
+		--text:      #F1ECF4;
+		--text-2:    #D0C8D6;
+		--text-3:    #9E95A6;
+		--text-4:    #9E95A6;
 
-		--accent:       #E89272;
-		--accent-2:     #F2A98E;
-		--accent-dim:   rgba(232, 146, 114, 0.14);
-		--accent-light: rgba(232, 146, 114, 0.12);
-		--accent-border: rgba(232, 146, 114, 0.34);
-		--on-accent:    #1E120D;
+		--accent:       #C79BEA;
+		--accent-2:     #D6B3F0;
+		--accent-dim:   rgba(199, 155, 234, 0.14);
+		--accent-light: rgba(199, 155, 234, 0.12);
+		--accent-border: rgba(199, 155, 234, 0.34);
+		--on-accent:    #1E0E2A;
 
-		--hero:      #17130F;
+		--hero:      #131016;
 
-		--green:     #A3C77B;
-		--green-dim: rgba(163, 199, 123, 0.14);
-		--danger:        #F28B82;
-		--danger-bg:     rgba(242, 139, 130, 0.10);
-		--danger-border: rgba(242, 139, 130, 0.32);
+		--green:     #8FD19E;
+		--green-dim: rgba(143, 209, 158, 0.14);
+		--danger:        #FF8A8F;
+		--danger-bg:     rgba(255, 138, 143, 0.10);
+		--danger-border: rgba(255, 138, 143, 0.32);
 
-		--border:    #3A3029;
-		--border-2:  #2C251F;
-		--rule:      #4A3E34;
+		--border:    #332C39;
+		--border-2:  #25202A;
+		--rule:      #40384A;
 
 		--shadow-xs: none;
 		--shadow-sm: 0 1px 2px rgba(0,0,0,0.4);
@@ -117,36 +122,36 @@
 }
 
 :root[data-theme='dark'] {
-	--bg:        #17130F;
-	--surface:   #211C17;
-	--surface-2: #2A231D;
+	--bg:        #131016;
+	--surface:   #1C1820;
+	--surface-2: #25202A;
 
-	--nav:       #F1E9DC;
-	--nav-2:     #D6CBBB;
+	--nav:       #F1ECF4;
+	--nav-2:     #D0C8D6;
 
-	--text:      #F1E9DC;
-	--text-2:    #D6CBBB;
-	--text-3:    #AEA190;
-	--text-4:    #A89A87;
+	--text:      #F1ECF4;
+	--text-2:    #D0C8D6;
+	--text-3:    #9E95A6;
+	--text-4:    #9E95A6;
 
-	--accent:       #E89272;
-	--accent-2:     #F2A98E;
-	--accent-dim:   rgba(232, 146, 114, 0.14);
-	--accent-light: rgba(232, 146, 114, 0.12);
-	--accent-border: rgba(232, 146, 114, 0.34);
-	--on-accent:    #1E120D;
+	--accent:       #C79BEA;
+	--accent-2:     #D6B3F0;
+	--accent-dim:   rgba(199, 155, 234, 0.14);
+	--accent-light: rgba(199, 155, 234, 0.12);
+	--accent-border: rgba(199, 155, 234, 0.34);
+	--on-accent:    #1E0E2A;
 
-	--hero:      #17130F;
+	--hero:      #131016;
 
-	--green:     #A3C77B;
-	--green-dim: rgba(163, 199, 123, 0.14);
-	--danger:        #F28B82;
-	--danger-bg:     rgba(242, 139, 130, 0.10);
-	--danger-border: rgba(242, 139, 130, 0.32);
+	--green:     #8FD19E;
+	--green-dim: rgba(143, 209, 158, 0.14);
+	--danger:        #FF8A8F;
+	--danger-bg:     rgba(255, 138, 143, 0.10);
+	--danger-border: rgba(255, 138, 143, 0.32);
 
-	--border:    #3A3029;
-	--border-2:  #2C251F;
-	--rule:      #4A3E34;
+	--border:    #332C39;
+	--border-2:  #25202A;
+	--rule:      #40384A;
 
 	--shadow-xs: none;
 	--shadow-sm: 0 1px 2px rgba(0,0,0,0.4);
@@ -194,6 +199,35 @@ input, textarea, select { font-family: inherit; }
 	padding-inline: var(--page-pad);
 }
 
+/* A section's page, under the top bar on a wide window. On a phone there is
+   no top bar, so the page itself keeps clear of the status bar. */
+.screen {
+	padding-top: 28px;
+	padding-bottom: 48px;
+}
+
+@media (max-width: 719px) {
+	.screen {
+		padding-top: max(20px, calc(var(--inset-top) + 8px));
+		padding-bottom: 24px;
+	}
+}
+
+.page-h {
+	margin: 0;
+	font-family: var(--font-serif);
+	font-size: 2rem;
+	font-weight: 500;
+	line-height: 1.1;
+	color: var(--text);
+}
+
+.it {
+	font-family: var(--font-serif);
+	font-style: italic;
+	color: var(--text-3);
+}
+
 /* Animations */
 @keyframes fadeUp {
 	from { opacity: 0; transform: translateY(8px); }
@@ -210,4 +244,93 @@ input, textarea, select { font-family: inherit; }
    pushing the page sideways on a phone. */
 h1, h2, h3, p {
 	overflow-wrap: anywhere;
+}
+
+/* Buttons: "Bookish". An action is a word in serif italic with a fine
+   underline; the one that matters most on a card or row is plum. Each sheet
+   or form has at most one solid plum button, for the step that finishes it.
+   No pills, no black fills, no floating circles. */
+.act {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	min-height: 40px;
+	padding: 0 2px;
+	border: none;
+	background: none;
+	color: var(--text-2);
+	font-family: var(--font-serif);
+	font-style: italic;
+	font-weight: 400;
+	font-size: 1rem;
+	line-height: 1.2;
+	text-decoration: underline;
+	text-decoration-color: var(--rule);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 5px;
+	cursor: pointer;
+	white-space: nowrap;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.act.main,
+.act[aria-pressed='true'],
+.act[aria-checked='true'] {
+	color: var(--accent);
+	font-weight: 500;
+	text-decoration-color: var(--accent);
+	text-decoration-thickness: 1.5px;
+}
+
+.act.danger {
+	color: var(--danger);
+	text-decoration-color: var(--danger-border);
+}
+
+.act:hover:not(:disabled) {
+	text-decoration-color: currentColor;
+}
+
+.act:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.solid {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 46px;
+	padding: 0 22px;
+	border: none;
+	border-radius: 4px;
+	background: var(--accent);
+	color: var(--on-accent);
+	font-family: var(--font-serif);
+	font-weight: 500;
+	font-size: 1rem;
+	letter-spacing: 0.01em;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.solid:hover:not(:disabled) {
+	background: var(--accent-2);
+}
+
+.solid:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+
+.solid.wide {
+	width: 100%;
+}
+
+.act:focus-visible,
+.solid:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+	border-radius: 3px;
 }

@@ -72,11 +72,11 @@
 
 <div class="page">
 	<nav class="topnav">
-		<a href="/" class="back">
+		<a href="/settings" class="back">
 			<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 				<path d="M10 13L5 8l5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
 			</svg>
-			Shelf
+			Settings
 		</a>
 		<span class="page-title">Back up and restore</span>
 	</nav>
@@ -341,8 +341,7 @@
 	}
 
 	.btn.quiet {
-		background: transparent;
-		color: var(--text-2);
+	    color: var(--text-3);
 	}
 
 	.msg {
@@ -364,7 +363,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: max(12px, var(--inset-top)) 20px 12px;
+		/* As tall as the Mac's title bar, clear of its traffic lights. */
+		min-height: calc(var(--bar) + env(safe-area-inset-top));
+		padding: env(safe-area-inset-top) 20px 0 max(20px, var(--lights));
 		background: var(--bg);
 		border-bottom: 1px solid var(--border);
 		position: sticky;
@@ -438,24 +439,39 @@
 	}
 
 	.btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		padding: 10px 18px;
-		border-radius: 99px;
-		border: 1px solid var(--rule);
-		background: transparent;
-		color: var(--text);
-		font: inherit;
-		font-weight: 600;
-		font-size: 0.875rem;
-		cursor: pointer;
+	    display: inline-flex;
+	    align-items: center;
+	    justify-content: center;
+	    font-family: var(--font-serif);
+	    font-style: italic;
+	    font-weight: 400;
+	    font-size: 1rem;
+	    color: var(--text-2);
+	    background: none;
+	    border: none;
+	    border-radius: 0;
+	    padding: 0 2px;
+	    min-height: 40px;
+	    text-decoration: underline;
+	    text-decoration-color: var(--rule);
+	    text-decoration-thickness: 1px;
+	    text-underline-offset: 5px;
+	    cursor: pointer;
 	}
 
 	.btn.primary {
-		background: var(--accent);
-		border-color: var(--accent);
-		color: var(--on-accent);
+	    min-height: 46px;
+	    padding: 0 22px;
+	    border: none;
+	    border-radius: 4px;
+	    background: var(--accent);
+	    color: var(--on-accent);
+	    font-family: var(--font-serif);
+	    font-style: normal;
+	    font-weight: 500;
+	    font-size: 1rem;
+	    text-decoration: none;
+	    cursor: pointer;
 	}
 
 	.btn:disabled {

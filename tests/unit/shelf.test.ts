@@ -1,6 +1,6 @@
 import { describe, test, expect, vi } from 'vitest'
 import { isActionFailure, isHttpError } from '@sveltejs/kit'
-import { load } from '../../src/routes/+page.server.ts'
+import { load } from '../../src/routes/shelf/+page.server.ts'
 import { actions } from '../../src/routes/add/+page.server.ts'
 import { GET as cover } from '../../src/routes/api/books/[id]/cover/+server.ts'
 import { createBook, getAllBooks, getBook, computeYearStats } from '../../src/lib/server/books.ts'

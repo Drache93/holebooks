@@ -1,9 +1,12 @@
 <script lang="ts">
+	import { goBack } from '$lib/back'
 	import { enhance } from '$app/forms'
 	import type { SubmitFunction } from '@sveltejs/kit'
 	import type { ActionData } from './$types'
 	import Toast from '$lib/Toast.svelte'
 	import AddedCover from '$lib/AddedCover.svelte'
+	import { page } from '$app/state'
+	import { onMount } from 'svelte'
 
 	let { form }: { form: ActionData } = $props()
 
@@ -26,7 +29,8 @@
 	let pagesInput   = $state('')
 	let isbnInput    = $state('')
 	let coverUrl     = $state('')
-	let status       = $state('planned')
+	// The welcome screen sends its search here, for a book being read.
+	let status       = $state(['planned', 'reading', 'read'].includes(page.url.searchParams.get('status') ?? '') ? page.url.searchParams.get('status')! : 'planned')
 	const today      = new Date().toISOString().slice(0, 10)
 	let finishedOn   = $state(today)
 	// What the last search came back with: results, nothing, or an error.
@@ -34,6 +38,14 @@
 	let latest       = 0
 
 	let timer: ReturnType<typeof setTimeout>
+
+	onMount(() => {
+		const q = page.url.searchParams.get('q')?.trim()
+		if (q) {
+			query = q
+			search()
+		}
+	})
 
 	function onInput() {
 		clearTimeout(timer)
@@ -107,11 +119,11 @@
 
 <div class="page">
 	<nav class="topnav">
-		<a href="/" class="back">
+		<a href="/" class="back" onclick={goBack}>
 			<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 				<path d="M10 13L5 8l5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 			</svg>
-			Shelf
+			Back
 		</a>
 		<span class="page-title">Add a book</span>
 	</nav>
@@ -270,7 +282,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: max(12px, var(--inset-top)) 20px 12px;
+		/* As tall as the Mac's title bar, clear of its traffic lights. */
+		min-height: calc(var(--bar) + env(safe-area-inset-top));
+		padding: env(safe-area-inset-top) 20px 0 max(20px, var(--lights));
 		background: var(--bg);
 		border-bottom: 1px solid var(--border);
 		position: sticky;
@@ -487,14 +501,18 @@
 	}
 
 	.clear-btn {
-		background: none;
-		border: none;
-		font-size: 0.78rem;
-		color: var(--accent);
-		text-decoration: underline;
-		cursor: pointer;
-		white-space: nowrap;
-		flex-shrink: 0;
+	    background: none;
+	    border: none;
+	    font-family: var(--font-serif);
+	    font-style: italic;
+	    font-size: 0.9rem;
+	    color: var(--accent);
+	    text-decoration: underline;
+	    text-decoration-color: var(--accent-border);
+	    text-underline-offset: 4px;
+	    cursor: pointer;
+	    white-space: nowrap;
+	    flex-shrink: 0;
 	}
 
 	/* ── Form fields ── */
@@ -556,45 +574,46 @@
 	.status-group {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 2px;
 	}
 
 	.status-opt {
 		display: flex;
 		align-items: center;
-		padding: 12px 16px;
-		border: 1px solid var(--rule);
-		border-radius: 99px;
-		font-size: 0.9rem;
-		font-weight: 500;
+		padding: 10px 2px;
+		border-bottom: 1px solid var(--border);
+		font-family: var(--font-serif);
+		font-style: italic;
+		font-size: 1rem;
 		cursor: pointer;
 		color: var(--text-2);
-		transition: all 0.12s;
 	}
 
 	.status-opt.active {
-		border-color: var(--accent);
-		background: var(--accent-dim);
 		color: var(--accent);
-		font-weight: 600;
+		font-weight: 500;
+		border-bottom-color: var(--accent);
 	}
 
 	/* ── Submit ── */
 	.submit-btn {
-		width: 100%;
-		padding: 14px;
-		background: var(--text);
-		color: var(--bg);
-		border: none;
-		border-radius: 99px;
-		font-size: 1rem;
-		font-weight: 600;
-		transition: opacity 0.15s, transform 0.1s;
+	    width: 100%;
+	    min-height: 46px;
+	    padding: 0 22px;
+	    border: none;
+	    border-radius: 4px;
+	    background: var(--accent);
+	    color: var(--on-accent);
+	    font-family: var(--font-serif);
+	    font-style: normal;
+	    font-weight: 500;
+	    font-size: 1rem;
+	    text-decoration: none;
+	    cursor: pointer;
 	}
 
 	.submit-btn:disabled { opacity: 0.7; }
-	.submit-btn:hover { opacity: 0.9; }
-	.submit-btn:active { transform: scale(0.99); }
+	.submit-btn:hover { background: var(--accent-2); }
 
 	/* ── Error ── */
 	.error-msg {

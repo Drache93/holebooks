@@ -251,8 +251,8 @@ test('an edit on one device is pushed to the other’s open pages, without polli
 
 	await books.createBook(phone.db!, { ...BOOK, title: 'From the phone' })
 	await until('event: library')
-	const shelf = (await load({ locals: { app: laptop }, url: new URL('http://holebooks.test/') } as never)) as { planned: { title: string }[] }
-	expect(shelf.planned.map((b) => b.title)).toContain('From the phone')
+	const shelf = (await load({ locals: { app: laptop }, url: new URL('http://holebooks.test/') } as never)) as { upNext: { title: string }[] }
+	expect(shelf.upNext.map((b) => b.title)).toContain('From the phone')
 
 	// A page that goes away stops listening.
 	const listening = laptop.listenerCount('changed')

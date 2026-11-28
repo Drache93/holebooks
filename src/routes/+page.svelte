@@ -1,923 +1,622 @@
 <script lang="ts">
-    import { bookColor } from "$lib/cover";
+    import { enhance } from "$app/forms";
     import type { PageProps } from "./$types";
+    import type { Book } from "$lib/types";
     import BookCover from "$lib/BookCover.svelte";
-    import ThemeToggle from "$lib/ThemeToggle.svelte";
+    import GoalRing from "$lib/GoalRing.svelte";
+    import FinishSheet from "$lib/FinishSheet.svelte";
+    import LogSheet from "$lib/LogSheet.svelte";
     import Toast from "$lib/Toast.svelte";
-    import { goto, replaceState } from "$app/navigation";
-    import { page } from "$app/state";
+    import { bookColor } from "$lib/cover";
+    import { paceLabel } from "$lib/pace";
 
+    // Reading: the books being read, each with the page reached and a way to
+    // log the next one, then what's next and how the year is going. An empty
+    // library opens on a welcome instead.
     let { data }: PageProps = $props();
 
-    let q = $state("");
+    const now = new Date();
+    const dateLine = `${now.toLocaleDateString("en-GB", { weekday: "long" })}, ${now.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`;
 
-    // Nothing at all to show: no books in any list or any year.
-    const libraryEmpty = $derived(
-        !data.reading.length &&
-            !data.planned.length &&
-            !data.read.length &&
-            data.years.length <= 1,
-    );
+    let logging = $state<Book | null>(null);
+    let finishing = $state<Book | null>(null);
+    let toast = $state("");
+    // The page typed into each card's field on a wide window, by book id.
+    let typed = $state<Record<string, string>>({});
 
-    const hits = (title: string, author: string) =>
-        !q ||
-        title.toLowerCase().includes(q.toLowerCase()) ||
-        author.toLowerCase().includes(q.toLowerCase());
+    const pace = $derived(paceLabel(data.stats.read, data.stats.goal));
+    const narrow = () => matchMedia("(max-width: 719px)").matches;
 
-    const reading = $derived(
-        data.reading.filter((b) => hits(b.title, b.author)),
-    );
-    const read = $derived(data.read.filter((b) => hits(b.title, b.author)));
-    const planned = $derived(
-        data.planned.filter((b) => hits(b.title, b.author)),
-    );
-
-    const goalPct = $derived(
-        Math.min(100, Math.round((data.stats.read / data.stats.goal) * 100)),
-    );
-
-    const yearIndex = $derived(data.years.indexOf(data.year));
-    const prevYear = $derived(yearIndex > 0 ? data.years[yearIndex - 1] : null);
-    const nextYear = $derived(
-        yearIndex < data.years.length - 1 ? data.years[yearIndex + 1] : null,
-    );
-
-    // Drop the import's counts from the address once the toast has gone, so a
-    // reload doesn't show it again.
-    function toastDone() {
-        const url = new URL(page.url);
-        url.searchParams.delete("added");
-        url.searchParams.delete("updated");
-        replaceState(url, page.state);
+    // On a phone, a tap anywhere on a card logs pages.
+    function cardTap(e: MouseEvent, book: Book) {
+        if (!narrow() || (e.target as Element).closest("button, input, form")) return;
+        e.preventDefault();
+        logging = book;
     }
 
     // While the app looks covers up, each one shows as it arrives: the app
     // pushes each change (see $lib/live), and the page loads again.
-
-    function navYear(y: number) {
-        goto(`?year=${y}`, { noScroll: true });
-    }
 </script>
 
-<div class="shell">
-    <!-- ══ STATS / GOAL BAR (sticky) ══ -->
-    <div class="stats-bar anim d1">
-        <div class="wrap stats-content">
-            <div class="stats-row">
-                <div class="stats-counts">
-                    <div class="stat">
-                        <span class="stat-n">{data.stats.read}</span>
-                        <span class="stat-l">read</span>
-                    </div>
-                    <div class="stat-dot"></div>
-                    <div class="stat">
-                        <span class="stat-n">{data.stats.reading}</span>
-                        <span class="stat-l">reading</span>
-                    </div>
-                    <div class="stat-dot"></div>
-                    <div class="stat">
-                        <span class="stat-n">{data.stats.planned}</span>
-                        <span class="stat-l">planned</span>
-                    </div>
-                    <div class="stat-dot"></div>
-                    <div class="stat">
-                        <span class="stat-n"
-                            >{data.stats.pagesRead.toLocaleString()}</span
-                        >
-                        <span class="stat-l">pages</span>
-                    </div>
-                </div>
-                <ThemeToggle />
-            </div>
-            <div class="goal-row">
-                <div class="goal-track">
-                    <div class="goal-fill" style="width:{goalPct}%"></div>
-                </div>
-                <span class="goal-label"
-                    >{data.stats.read} of {data.stats.goal} books</span
-                >
-                <span class="goal-pct">{goalPct}%</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- ══ MAIN ══ -->
-    <main class="wrap main-content">
-        <!-- Toolbar: search + add book -->
-        <div class="shelf-toolbar anim d2">
-            <div class="search-wrap">
-                <svg
-                    class="search-ico"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden="true"
-                >
-                    <circle
-                        cx="6.5"
-                        cy="6.5"
-                        r="5"
-                        stroke="currentColor"
-                        stroke-width="1.5"
-                    />
-                    <path
-                        d="M10.5 10.5L14 14"
-                        stroke="currentColor"
-                        stroke-width="1.5"
-                        stroke-linecap="round"
-                    />
-                </svg>
-                <input
-                    type="search"
-                    placeholder="Search your shelf…"
-                    class="search-input"
-                    bind:value={q}
-                />
-            </div>
-            <a href="/add" class="add-btn">
-                <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 12 12"
-                    fill="none"
-                    aria-hidden="true"
-                >
-                    <path
-                        d="M6 1v10M1 6h10"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                    />
-                </svg>
-                Add book
-            </a>
-        </div>
-
-        {#if libraryEmpty}
-            <section class="welcome anim d3">
-                <h2 class="welcome-title">Your shelf is empty</h2>
-                <p class="welcome-text">
-                    Add what you're reading now, what you've finished, or what
-                    you'd like to read next.
-                </p>
-                <a href="/add" class="add-btn">Add your first book</a>
-            </section>
-        {/if}
-
-        <!-- Currently Reading -->
-        {#if reading.length > 0}
-            <section class="section anim d3">
-                <h2 class="section-label">
-                    <span class="label-dot" style="background:var(--accent)"
-                    ></span>
-                    Currently reading
-                </h2>
-                <div class="reading-grid">
-                    {#each reading as book (book.id)}
-                        {@const c = bookColor(book.id)}
-                        <a href="/book/{book.id}" class="rc">
-                            <div class="rc-cover" style="background:{c.bg}">
-                                <BookCover
-                                    title={book.title}
-                                    color={c}
-                                    coverUrl={book.coverUrl}
-                                    coverVersion={book.coverVersion}
-                                    bookId={book.id}
-                                />
-                            </div>
-                            <div class="rc-info">
-                                <p class="rc-title">{book.title}</p>
-                                <p class="rc-author">{book.author}</p>
-                                {#if book.genre}<span class="rc-genre"
-                                        >{book.genre}</span
-                                    >{/if}
-                                <div class="rc-progress-wrap">
-                                    <div class="rc-bar">
-                                        <div
-                                            class="rc-fill"
-                                            style="width:{book.progress}%"
-                                        ></div>
-                                    </div>
-                                    <div class="rc-foot">
-                                        <span class="rc-pct"
-                                            >{book.progress}%</span
-                                        >
-                                        {#if book.pagesRead && book.totalPages}
-                                            <span class="rc-pp"
-                                                >{book.pagesRead} / {book.totalPages}
-                                                pp</span
-                                            >
-                                        {/if}
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    {/each}
-                </div>
-            </section>
-        {/if}
-
-        <!-- Read this year — always shown, with flanking year nav arrows -->
-        <section class="section anim d4">
-            <h2 class="section-label">
-                <span class="label-dot" style="background:var(--green)"></span>
-                Read in {data.year}
-                {#if read.length > 0}<span class="label-badge"
-                        >{read.length}</span
-                    >{/if}
-            </h2>
-            <div class="year-grid-outer">
-                <button
-                    class="yr-arrow"
-                    disabled={prevYear === null}
-                    onclick={() => prevYear !== null && navYear(prevYear)}
-                    aria-label="Previous year">‹</button
-                >
-
-                <div class="year-grid-inner">
-                    {#if read.length > 0}
-                        <div class="grid">
-                            {#each read as book (book.id)}
-                                {@const c = bookColor(book.id)}
-                                <a href="/book/{book.id}" class="tile">
-                                    <div
-                                        class="tile-cover"
-                                        style="background:{c.bg}"
-                                    >
-                                        <BookCover
-                                            title={book.title}
-                                            color={c}
-                                            coverUrl={book.coverUrl}
-                                            coverVersion={book.coverVersion}
-                                            bookId={book.id}
-                                            small
-                                        />
-                                        <span class="tile-check">✓</span>
-                                    </div>
-                                    <p class="tile-title">{book.title}</p>
-                                    <p class="tile-author">{book.author}</p>
-                                    {#if book.rating}
-                                        <p class="tile-stars">
-                                            {"★".repeat(
-                                                book.rating,
-                                            )}{"☆".repeat(5 - book.rating)}
-                                        </p>
-                                    {/if}
-                                </a>
-                            {/each}
-                        </div>
-                    {:else}
-                        <p class="year-empty">
-                            {q
-                                ? `No matches in ${data.year}`
-                                : `No books finished in ${data.year}`}
-                        </p>
-                    {/if}
-                </div>
-
-                <button
-                    class="yr-arrow"
-                    disabled={nextYear === null}
-                    onclick={() => nextYear !== null && navYear(nextYear)}
-                    aria-label="Next year">›</button
-                >
-            </div>
-        </section>
-
-        <!-- Want to read -->
-        {#if planned.length > 0}
-            <section class="section anim d4">
-                <h2 class="section-label">
-                    <span class="label-dot" style="background:var(--text-3)"
-                    ></span>
-                    Want to read
-                    <span class="label-badge">{planned.length}</span>
-                </h2>
-                <div class="grid">
-                    {#each planned as book (book.id)}
-                        {@const c = bookColor(book.id)}
-                        <a href="/book/{book.id}" class="tile planned">
-                            <div class="tile-cover" style="background:{c.bg}">
-                                <BookCover
-                                    title={book.title}
-                                    color={c}
-                                    coverUrl={book.coverUrl}
-                                    coverVersion={book.coverVersion}
-                                    bookId={book.id}
-                                    small
-                                />
-                            </div>
-                            <p class="tile-title">{book.title}</p>
-                            <p class="tile-author">{book.author}</p>
-                            {#if book.totalPages}<p class="tile-pp">
-                                    {book.totalPages} pp
-                                </p>{/if}
-                        </a>
-                    {/each}
-                </div>
-            </section>
-        {/if}
-
-        {#if q && !reading.length && !read.length && !planned.length}
-            <p class="empty">No books matching "<em>{q}</em>"</p>
-        {/if}
-        <p class="library-foot">
-            <a href="/library" class="library-link">Back up or restore your library</a>
-            <span aria-hidden="true">·</span>
-            <a href="/devices" class="devices-link">Share your library with your other devices</a>
-        </p>
+{#if data.empty}
+    <main class="first">
+        <p class="it">Welcome to Holebooks</p>
+        <h1>What are you reading right now?</h1>
+        <p class="by lede">Start with the book on your nightstand. You can add the rest of your shelf later.</p>
+        <form action="/add" method="GET" class="search" role="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+            <input name="q" type="search" aria-label="Search by title, author or ISBN" placeholder="Search by title, author or ISBN…" />
+            <input type="hidden" name="status" value="reading" />
+        </form>
+        <p class="it more phone-only">Moving from another phone? <a href="/devices">Link this device</a> or <a href="/library">restore a backup</a>.</p>
+        <p class="it more wide-only">Already use Holebooks on your phone? <a href="/devices">Link this Mac</a> with a code.</p>
     </main>
+{:else}
+    <main class="wrap screen home">
+        <p class="it">{dateLine}</p>
+        <h1 class="page-h">Reading now</h1>
 
-    <div style="height:60px"></div>
-    {#if data.toast}
-        <Toast message={data.toast} ondone={toastDone} />
-    {/if}
-</div>
+        {#if data.reading.length === 0}
+            <p class="idle by">Nothing on the go. Open a book from Up next or your shelf to start it.</p>
+        {/if}
+
+        <div class="now">
+            {#each data.reading as book (book.id)}
+                {@const c = bookColor(book.id)}
+                <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+                <article class="card" aria-labelledby="t-{book.id}" onclick={(e) => cardTap(e, book)}>
+                    <div class="top">
+                        <span class="cover" style="background:{c.bg}">
+                            <BookCover title={book.title} color={c} coverUrl={book.coverUrl} coverVersion={book.coverVersion} bookId={book.id} />
+                        </span>
+                        <div class="what">
+                            <h2 id="t-{book.id}" class="ttl"><a href="/book/{book.id}">{book.title}</a></h2>
+                            <p class="by">{book.author}</p>
+                            <p class="where">
+                                <span class="big">{typed[book.id] || (book.pagesRead ?? 0)}</span>
+                                {#if book.totalPages}
+                                    <span class="by">of {book.totalPages}<span class="phone-only">&nbsp;·&nbsp;{book.progress}%</span></span>
+                                {/if}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="bar" aria-hidden="true"><i style="width:{book.progress}%"></i></div>
+
+                    <div class="actions phone-only">
+                        <button type="button" class="act main grow" onclick={() => (logging = book)}>Log pages</button>
+                        <button type="button" class="act" onclick={() => (finishing = book)}>Finished</button>
+                    </div>
+
+                    <form
+                        class="actions wide-only"
+                        method="POST"
+                        action="/book/{book.id}?/updateProgress"
+                        use:enhance={() => {
+                            const at = typed[book.id] || String(book.pagesRead ?? 0);
+                            return async ({ result, update }) => {
+                                if (result.type === "success") {
+                                    await update({ reset: false });
+                                    delete typed[book.id];
+                                    toast = `Saved: page ${at} of ${book.title}`;
+                                } else {
+                                    toast = "That didn't save. Try again.";
+                                }
+                            };
+                        }}
+                    >
+                        <label class="page-field">
+                            <span aria-hidden="true">Page</span>
+                            <input
+                                type="number"
+                                name="pagesRead"
+                                inputmode="numeric"
+                                min="0"
+                                max={book.totalPages || undefined}
+                                aria-label="I'm on page"
+                                placeholder={String(book.pagesRead ?? 0)}
+                                value={typed[book.id] ?? ""}
+                                oninput={(e) => (typed[book.id] = e.currentTarget.value)}
+                            />
+                        </label>
+                        <button class="act main">Save</button>
+                        <button type="button" class="act" onclick={() => (finishing = book)}>Finished</button>
+                    </form>
+                </article>
+            {/each}
+        </div>
+
+        <div class="lower">
+            {#if data.upNext.length}
+                <section class="next" aria-labelledby="next-h">
+                    <div class="hd"><h2 id="next-h">Up next</h2><span>{data.upNext.length} to read</span></div>
+                    <ul class="covers">
+                        {#each data.upNext as book (book.id)}
+                            {@const c = bookColor(book.id)}
+                            <li>
+                                <a href="/book/{book.id}">
+                                    <span class="cover" style="background:{c.bg}">
+                                        <BookCover title={book.title} color={c} small coverUrl={book.coverUrl} coverVersion={book.coverVersion} bookId={book.id} />
+                                    </span>
+                                    <span class="ttl">{book.title}</span>
+                                </a>
+                            </li>
+                        {/each}
+                    </ul>
+                </section>
+            {/if}
+
+            <!-- On a phone, a strip that opens the year. -->
+            <a href="/year" class="year-strip phone-only">
+                <GoalRing read={data.stats.read} goal={data.stats.goal} size={58} />
+                <span>
+                    <span class="ttl">{data.stats.read} of {data.stats.goal} this year</span>
+                    <span class="by">{pace} · {data.stats.pagesRead.toLocaleString("en-GB")} pages</span>
+                </span>
+            </a>
+
+            <!-- On a wide window, the year beside Up next. -->
+            <section class="year wide-only" aria-labelledby="year-h">
+                <div class="hd"><h2 id="year-h"><a href="/year">{data.stats.year}</a></h2><span>{pace}</span></div>
+                <div class="year-row">
+                    <GoalRing read={data.stats.read} goal={data.stats.goal} size={96} />
+                    <p class="by">
+                        {data.stats.pagesRead.toLocaleString("en-GB")} pages<br />
+                        {data.stats.read} finished{data.stars ? `, avg ${data.stars}★` : ""}
+                    </p>
+                </div>
+            </section>
+        </div>
+    </main>
+{/if}
+
+{#if logging}
+    {@const book = logging}
+    <LogSheet
+        {book}
+        onclose={() => (logging = null)}
+        onsaved={(m) => (toast = m)}
+        onfinish={() => (finishing = book)}
+    />
+{/if}
+
+{#if finishing}
+    <FinishSheet
+        book={finishing}
+        count={data.stats.read + 1}
+        goal={data.stats.goal}
+        onclose={() => (finishing = null)}
+        onfinished={(m) => (toast = m)}
+    />
+{/if}
+
+{#if toast}
+    {#key toast}
+        <Toast message={toast} ondone={() => (toast = "")} />
+    {/key}
+{/if}
 
 <style>
-    .shell {
-        min-height: 100dvh;
-        display: flex;
-        flex-direction: column;
+    .wide-only {
+        display: none !important;
     }
 
-    /* ══ Stats / goal bar ══ */
-    .stats-bar {
-        background: var(--bg);
-        border-bottom: 1px solid var(--border);
-        position: sticky;
-        top: 0;
-        z-index: 100;
+    @media (min-width: 720px) {
+        .wide-only {
+            display: revert !important;
+        }
+
+        .actions.wide-only,
+        .year-row {
+            display: flex !important;
+        }
+
+        .phone-only {
+            display: none !important;
+        }
     }
 
-    .stats-content {
-        padding-top: max(14px, var(--inset-top));
-        padding-bottom: 14px;
-    }
-
-    .stats-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 10px;
-    }
-
-    .stats-counts {
-        display: flex;
-        align-items: center;
-    }
-
-    .stat {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        padding-right: 28px;
-    }
-
-    .stat-n {
+    .ttl {
         font-family: var(--font-serif);
-        font-size: 1.75rem;
+        font-weight: 500;
+        line-height: 1.2;
+    }
+
+    .by {
+        margin: 0;
+        color: var(--text-3);
+        font-size: 0.82rem;
+    }
+
+    .big {
+        font-family: var(--font-serif);
         font-weight: 500;
         line-height: 1;
-        color: var(--text);
-        font-variant-numeric: tabular-nums lining-nums;
+        font-variant-numeric: lining-nums tabular-nums;
     }
 
-    .stat-l {
+    .cover {
+        position: relative;
+        flex: none;
+        border-radius: 2px 4px 4px 2px;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: var(--shadow-book);
+    }
+
+    /* ── First run ── */
+    .first {
+        max-width: 460px;
+        margin: 0 auto;
+        padding: max(80px, calc(var(--inset-top) + 60px)) 18px 40px;
+        text-align: center;
+    }
+
+    .first .it {
+        margin: 0;
+    }
+
+    .first h1 {
+        margin: 8px 0 10px;
         font-family: var(--font-serif);
-        font-style: italic;
-        font-size: 0.82rem;
+        font-weight: 500;
+        font-size: 1.7rem;
+        line-height: 1.15;
+        text-wrap: balance;
+    }
+
+    .lede {
+        max-width: 240px;
+        margin: 0 auto 18px;
+    }
+
+    .search {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 14px;
+        border: 1px solid var(--border);
+        border-radius: 99px;
+        background: var(--surface);
         color: var(--text-3);
-        margin-top: 3px;
+        text-align: left;
     }
 
-    .stat-dot {
-        width: 1px;
-        height: 30px;
-        background: var(--border);
-        margin-right: 28px;
-        flex-shrink: 0;
+    .search:focus-within {
+        border-color: var(--accent);
     }
 
-    /* Phones: the four counts share the row with the theme button, so they
-       spread across it instead of carrying fixed gaps and dots. */
-    @media (max-width: 540px) {
-        .stats-row {
-            gap: 12px;
+    .search svg {
+        width: 16px;
+        height: 16px;
+        flex: none;
+    }
+
+    .search input {
+        flex: 1;
+        min-width: 0;
+        min-height: 42px;
+        border: none;
+        outline: none;
+        background: none;
+        color: var(--text);
+        font: inherit;
+        font-size: 0.9rem;
+    }
+
+    .first .more {
+        margin-top: 36px;
+        font-size: 0.85rem;
+    }
+
+    .more a {
+        text-decoration: underline;
+    }
+
+    @media (min-width: 720px) {
+        .first {
+            padding-top: 60px;
         }
 
-        .stats-counts {
-            flex: 1;
-            min-width: 0;
-            justify-content: space-between;
+        .first h1 {
+            font-size: 2.2rem;
+            margin-bottom: 12px;
         }
 
-        .stat {
-            padding-right: 0;
-        }
-
-        .stat-dot {
+        .lede {
             display: none;
         }
 
-        .stat-n {
-            font-size: 1.4rem;
+        .first .more {
+            margin-top: 28px;
+            font-size: 1rem;
         }
     }
 
-    /* Goal progress row */
-    .goal-row {
-        display: flex;
-        align-items: center;
-        gap: 12px;
+    /* ── Reading ── */
+    .home .it {
+        margin: 0;
     }
 
-    .goal-track {
+    .page-h {
+        margin: 0;
+        font-size: 1.6rem;
+    }
+
+    .idle {
+        margin-top: 14px;
+        font-size: 0.95rem;
+    }
+
+    .now {
+        display: grid;
+        gap: 14px;
+        margin-top: 14px;
+    }
+
+    .card {
+        padding: 16px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--surface);
+        cursor: pointer;
+    }
+
+    .top {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+    }
+
+    .card .cover {
+        width: 64px;
+        height: 96px;
+    }
+
+    .what {
         flex: 1;
-        height: 3px;
-        background: var(--border);
+        min-width: 0;
+    }
+
+    .card .ttl {
+        margin: 0;
+        font-size: 1.1rem;
+    }
+
+    .card .ttl a {
+        color: inherit;
+    }
+
+    .where {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin: 12px 0 0;
+    }
+
+    .where .big {
+        font-size: 1.8rem;
+    }
+
+    .bar {
+        height: 4px;
+        margin: 12px 0;
         border-radius: 99px;
+        background: var(--border);
         overflow: hidden;
     }
 
-    .goal-fill {
+    .bar i {
+        display: block;
         height: 100%;
+        border-radius: 99px;
         background: var(--accent);
-        border-radius: 99px;
-        transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    .goal-label {
-        font-size: 0.76rem;
-        font-weight: 500;
-        color: var(--text-3);
-        white-space: nowrap;
-        font-variant-numeric: tabular-nums;
-        flex-shrink: 0;
-    }
-
-    .goal-pct {
-        font-family: var(--font-serif);
-        font-size: 0.9rem;
-        font-weight: 600;
-        color: var(--accent);
-        white-space: nowrap;
-        flex-shrink: 0;
-    }
-
-    /* ══ Main content ══ */
-    .main-content {
-        flex: 1;
-    }
-
-    /* ══ Shelf toolbar ══ */
-    .shelf-toolbar {
+    .actions {
         display: flex;
         align-items: center;
-        gap: 12px;
-        margin-top: 32px;
-        margin-bottom: 4px;
+        gap: 18px;
     }
 
-    .search-wrap {
+    .grow {
         flex: 1;
-        max-width: 480px;
-        position: relative;
     }
 
-    .search-ico {
-        position: absolute;
-        left: 13px;
-        top: 50%;
-        transform: translateY(-50%);
-        color: var(--text-4);
-        pointer-events: none;
-    }
-
-    .search-input {
-        width: 100%;
-        padding: 10px 14px 10px 36px;
-        background: var(--surface);
+    .page-field {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 10px;
         border: 1px solid var(--border);
-        border-radius: 99px;
-        color: var(--text);
-        font-size: 0.9rem;
-        outline: none;
-        transition:
-        border-color 0.15s,
-        box-shadow 0.15s;
+        border-radius: 8px;
+        color: var(--text-3);
+        font-size: 0.85rem;
     }
 
-    .search-input::placeholder {
-        color: var(--text-4);
-    }
-
-    .search-input:focus {
+    .page-field:focus-within {
         border-color: var(--accent);
-        box-shadow: 0 0 0 3px var(--accent-dim);
     }
 
-    .add-btn {
-        margin-left: auto;
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        padding: 10px 20px;
-        background: var(--text);
-        color: var(--bg);
-        border-radius: 99px;
-        font-weight: 600;
-        font-size: 0.875rem;
-        white-space: nowrap;
-        flex-shrink: 0;
-        transition:
-        opacity 0.15s,
-        transform 0.1s;
+    .page-field input {
+        flex: 1;
+        min-width: 0;
+        min-height: 34px;
+        border: none;
+        outline: none;
+        background: none;
+        color: var(--text);
+        font: inherit;
+        font-variant-numeric: tabular-nums;
+        -moz-appearance: textfield;
+        appearance: textfield;
     }
 
-    .add-btn:hover {
-        opacity: 0.88;
-    }
-    .add-btn:active {
-        transform: scale(0.97);
+    .page-field input::-webkit-inner-spin-button,
+    .page-field input::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
     }
 
-    .library-foot {
-        margin-top: 56px;
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 8px 10px;
+    .page-field input::placeholder {
         color: var(--text-3);
     }
-    .library-link,
-    .devices-link {
-        font-size: 0.85rem;
-        color: var(--text-2);
-        text-decoration: underline;
-        text-underline-offset: 3px;
-    }
-    .library-link:hover,
-    .devices-link:hover {
-        color: var(--accent);
-    }
 
-    /* ══ Sections ══ */
-    .section {
-        margin-top: 52px;
-    }
-
-    .section-label {
+    .hd {
         display: flex;
         align-items: baseline;
+        justify-content: space-between;
         gap: 10px;
-        margin: 0 0 20px;
-        padding-bottom: 10px;
+        margin: 22px 0 10px;
+        padding-bottom: 8px;
         border-bottom: 1px solid var(--border);
+    }
+
+    .hd h2 {
+        margin: 0;
         font-family: var(--font-serif);
-        font-size: 1.4rem;
         font-weight: 500;
-        line-height: 1.2;
+        font-size: 1.15rem;
+    }
+
+    .hd span {
+        color: var(--text-3);
+        font-size: 0.8rem;
+    }
+
+    .covers {
+        display: flex;
+        gap: 10px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .covers li {
+        flex: none;
+        width: 62px;
+    }
+
+    .covers a {
+        display: block;
         color: var(--text);
     }
 
-    .label-dot {
+    .covers .cover {
+        width: 62px;
+        height: 93px;
+    }
+
+    .covers .ttl {
         display: none;
     }
 
-    .label-badge {
-        font-family: var(--font-ui);
-        font-size: 0.8rem;
-        font-weight: 500;
-        color: var(--text-3);
-        font-variant-numeric: tabular-nums;
-    }
-
-    /* ══ Year nav ══ */
-    .year-grid-outer {
-        display: flex;
-        align-items: flex-start;
-        gap: 2px;
-    }
-
-    .yr-arrow {
-        flex-shrink: 0;
-        width: 36px;
-        align-self: stretch;
-        min-height: 80px;
-        background: none;
-        border: none;
-        color: var(--text-4);
-        font-size: 1.5rem;
-        line-height: 1;
-        cursor: pointer;
+    .year-strip {
         display: flex;
         align-items: center;
-        justify-content: center;
-        border-radius: var(--r-sm);
-        transition:
-            background 0.15s,
-            color 0.15s;
-        padding: 0;
-    }
-
-    .yr-arrow:not([disabled]):hover {
-        background: var(--accent-light);
-        color: var(--accent);
-    }
-
-    .yr-arrow[disabled] {
-        opacity: 0.18;
-        cursor: default;
-    }
-
-    .year-grid-inner {
-        flex: 1;
-        min-width: 0;
-    }
-
-    .welcome {
-        margin: 32px 0 40px;
-        padding: 40px 24px;
-        border: 1px dashed var(--rule);
-        border-radius: var(--r-lg);
-        text-align: center;
-    }
-
-    .welcome-title {
-        margin: 0 0 8px;
-        font-family: var(--font-serif);
-        font-size: 1.6rem;
-        font-weight: 500;
+        gap: 14px;
+        margin-top: 20px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border);
         color: var(--text);
     }
 
-    .welcome-text {
-        margin: 0 auto 20px;
-        max-width: 360px;
-        color: var(--text-2);
-    }
-
-    .welcome .add-btn {
-        display: inline-flex;
-    }
-
-    .year-empty {
-        padding: 40px 0;
-        color: var(--text-4);
-        font-size: 0.9rem;
-    }
-
-    /* ══ Reading cards ══ */
-    .reading-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 0 32px;
-    }
-
-    @media (min-width: 600px) {
-        .reading-grid {
-            grid-template-columns: repeat(2, 1fr);
-        }
-    }
-
-    @media (min-width: 900px) {
-        .reading-grid {
-            grid-template-columns: repeat(3, 1fr);
-        }
-    }
-
-    .rc {
-        display: flex;
-        gap: 18px;
-        align-items: flex-start;
-        padding: 16px 0;
-        border-bottom: 1px solid var(--border);
-        transition: background 0.2s;
-    }
-
-    .rc:hover {
-        background: linear-gradient(90deg, transparent, var(--accent-dim) 50%, transparent);
-    }
-
-    .rc-cover {
-        width: 72px;
-        min-width: 72px;
-        height: 108px;
-        border-radius: 2px 3px 3px 2px;
-        position: relative;
-        overflow: hidden;
-        flex-shrink: 0;
-        box-shadow: var(--shadow-book);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .rc-info {
-        flex: 1;
-        min-width: 0;
+    .year-strip > span {
         display: flex;
         flex-direction: column;
     }
 
-    .rc-title {
-        margin: 0 0 2px;
-        font-family: var(--font-serif);
-        font-size: 1.15rem;
-        font-weight: 500;
-        line-height: 1.25;
-        color: var(--text);
-        display: -webkit-box;
-        -webkit-line-clamp: 3;
-        line-clamp: 3;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-    }
-
-    .rc-author {
-        margin: 0 0 4px;
-        font-size: 0.85rem;
-        color: var(--text-2);
-        font-weight: 500;
-    }
-
-    .rc-genre {
-        display: inline-block;
-        font-family: var(--font-serif);
-        font-style: italic;
-        font-size: 0.82rem;
-        color: var(--text-3);
-        margin-bottom: auto;
-    }
-
-    .rc-progress-wrap {
-        margin-top: 12px;
-    }
-
-    .rc-bar {
-        height: 3px;
-        background: var(--border);
-        border-radius: 99px;
-        overflow: hidden;
-        margin-bottom: 6px;
-    }
-
-    .rc-fill {
-        height: 100%;
-        background: var(--accent);
-        border-radius: 99px;
-        transition: width 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    .rc-foot {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-    }
-
-    .rc-pct {
-        font-family: var(--font-serif);
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: var(--accent);
-    }
-
-    .rc-pp {
-        font-size: 0.75rem;
-        color: var(--text-3);
-        font-variant-numeric: tabular-nums;
-    }
-
-    /* ══ Book grid ══ */
-    .grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 24px 16px;
-    }
-
-    @media (min-width: 460px) {
-        .grid {
-            grid-template-columns: repeat(4, 1fr);
+    @media (min-width: 720px) {
+        .home {
+            padding-top: 26px;
         }
-    }
-    @media (min-width: 600px) {
-        .grid {
-            grid-template-columns: repeat(5, 1fr);
+
+        .page-h {
+            font-size: 2rem;
         }
-    }
-    @media (min-width: 780px) {
-        .grid {
-            grid-template-columns: repeat(6, 1fr);
+
+        .now {
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+            margin-top: 18px;
         }
-    }
-    @media (min-width: 960px) {
-        .grid {
-            grid-template-columns: repeat(7, 1fr);
+
+        .card {
+            padding: 20px;
+            cursor: default;
         }
-    }
-    @media (min-width: 1200px) {
-        .grid {
-            grid-template-columns: repeat(8, 1fr);
+
+        .top {
+            gap: 18px;
         }
-    }
 
-    .tile {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        min-width: 0;
-    }
+        .card .cover {
+            width: 84px;
+            height: 126px;
+        }
 
-    .tile-cover {
-        aspect-ratio: 2/3;
-        width: 100%;
-        border-radius: 2px 4px 4px 2px;
-        position: relative;
-        overflow: hidden;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: var(--shadow-book);
-        transition:
-            transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-            box-shadow 0.25s;
-    }
+        .card .ttl {
+            font-size: 1.25rem;
+        }
 
-    .tile:hover .tile-cover {
-        transform: translateY(-4px) rotate(-0.5deg);
-        box-shadow: 5px 12px 30px rgba(17, 24, 39, 0.28);
-    }
+        .card .ttl a:hover {
+            text-decoration: underline;
+        }
 
-    .tile.planned .tile-cover {
-        opacity: 0.72;
-    }
-    .tile.planned:hover .tile-cover {
-        opacity: 1;
-    }
+        .where {
+            margin-top: 16px;
+        }
 
-    .tile-check {
-        position: absolute;
-        bottom: 5px;
-        right: 5px;
-        width: 18px;
-        height: 18px;
-        border-radius: 50%;
-        background: var(--green);
-        color: var(--on-accent);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 0.55rem;
-        font-weight: 800;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-        z-index: 2;
-    }
+        .where .big {
+            font-size: 2.4rem;
+        }
 
-    .tile-title {
-        margin: 0;
-        font-family: var(--font-serif);
-        font-size: 0.88rem;
-        font-weight: 500;
-        line-height: 1.25;
-        color: var(--text);
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-    }
+        .bar {
+            margin: 14px 0;
+        }
 
-    .tile-author {
-        margin: 0;
-        font-size: 0.72rem;
-        color: var(--text-3);
-        font-weight: 500;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
+        .actions {
+            gap: 16px;
+        }
 
-    .tile-pp {
-        margin: 0;
-        font-size: 0.68rem;
-        color: var(--text-3);
-        font-variant-numeric: tabular-nums;
-    }
+        .lower {
+            display: grid;
+            grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+            gap: 28px;
+            margin-top: 8px;
+        }
 
-    .tile-stars {
-        margin: 0;
-        font-size: 0.7rem;
-        color: var(--accent);
-        letter-spacing: 0.04em;
-    }
+        .covers {
+            gap: 14px;
+        }
 
-    /* ══ Empty ══ */
-    .empty {
-        padding: 60px 0;
-        text-align: center;
-        color: var(--text-4);
-        font-size: 0.95rem;
+        .covers li {
+            width: 74px;
+        }
+
+        .covers .cover {
+            width: 74px;
+            height: 111px;
+        }
+
+        .covers .ttl {
+            display: block;
+            margin-top: 6px;
+            font-size: 0.75rem;
+        }
+
+        .year .hd h2 a {
+            color: inherit;
+        }
+
+        .year-row {
+            align-items: center;
+            gap: 16px;
+        }
     }
 </style>

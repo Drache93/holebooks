@@ -38,10 +38,10 @@ index b539a38..bd6db5c 100644
        for (;;) {
          const { done, value } = await reader.read()
 diff --git a/node_modules/sveltekit-adapter-bare/files/index.js b/node_modules/sveltekit-adapter-bare/files/index.js
-index a77eb65..14bd804 100644
+index a77eb65..0c2c157 100644
 --- a/node_modules/sveltekit-adapter-bare/files/index.js
 +++ b/node_modules/sveltekit-adapter-bare/files/index.js
-@@ -1,9 +1,11 @@
+@@ -1,9 +1,12 @@
 +import './lib/crash.js'
  import http from 'bare-http1'
  import process from 'bare-process'
@@ -51,18 +51,20 @@ index a77eb65..14bd804 100644
  import { command, flag } from 'paparam'
  import { handler } from 'HANDLER'
 +import { listenForBack, serveBack, closeBack } from './lib/back.js'
++import { hideTitleBar, serveTitlebar } from './lib/titlebar.js'
  
  globalThis.crypto = webcrypto
  
-@@ -25,6 +27,7 @@ const height = Number(cmd.flags.height ?? WINDOW_HEIGHT)
+@@ -25,6 +28,8 @@ const height = Number(cmd.flags.height ?? WINDOW_HEIGHT)
  const inspectable = cmd.flags.inspectable === true || WINDOW_INSPECTABLE
  
  const server = http.createServer((req, res) => {
 +  if (serveBack(req, res)) return
++  if (serveTitlebar(req, res)) return
    handler(req, res, () => {
      res.statusCode = 404
      res.end('Not Found')
-@@ -34,19 +37,30 @@ const server = http.createServer((req, res) => {
+@@ -34,19 +39,30 @@ const server = http.createServer((req, res) => {
  let win = null
  let shuttingDown = false
  
@@ -103,7 +105,7 @@ index a77eb65..14bd804 100644
    // Closing the native window handle lets the AppKit/GTK event loop exit cleanly
    try {
      win?._native?.close()
-@@ -54,24 +68,58 @@ async function shutdown() {
+@@ -54,20 +70,37 @@ async function shutdown() {
    process.exit(0)
  }
  
@@ -144,27 +146,6 @@ index a77eb65..14bd804 100644
  
    // AppKitWindow (macOS) emits 'will-close' when the user clicks the red X.
    // Without this the process keeps running after the window is gone.
-   win._native?.on?.('will-close', shutdown)
- })
- 
-+// macOS: no title bar. The page runs under where it was, with the traffic
-+// lights floating over the app's own header, which leaves room for them
-+// (data-window="mac" on <html>, from hooks.server.ts). A web view takes every
-+// click, so a clear native strip on top of it is what drags the window; the
-+// page keeps that strip free of controls.
-+function hideTitleBar(win, root) {
-+  const native = win.native
-+  const { STYLE_MASK, TITLE_VISIBILITY } = native.constructor
-+  native.styleMask = native.styleMask | STYLE_MASK.FULL_SIZE_CONTENT_VIEW
-+  native.titlebarAppearsTransparent = true
-+  native.titleVisibility = TITLE_VISIBILITY.HIDDEN
-+  native.movableByWindowBackground = true
-+  const drag = new View()
-+  drag.style = { position: 'absolute', top: 0, left: 0, right: 0, height: 28 }
-+  root.appendChild(drag)
-+}
-+
- export { server }
 diff --git a/node_modules/sveltekit-adapter-bare/files/lib/back.js b/node_modules/sveltekit-adapter-bare/files/lib/back.js
 new file mode 100644
 index 0000000..707a481
@@ -290,11 +271,105 @@ index acace2e..c068135 100644
 -  return self_module._protocol.read(new URL(asset_url))
 -}
 +export { read_asset } from './read-asset.js'
+diff --git a/node_modules/sveltekit-adapter-bare/files/lib/titlebar.js b/node_modules/sveltekit-adapter-bare/files/lib/titlebar.js
+new file mode 100644
+index 0000000..b73a17c
+--- /dev/null
++++ b/node_modules/sveltekit-adapter-bare/files/lib/titlebar.js
+@@ -0,0 +1,57 @@
++// macOS: no title bar. An empty unified toolbar makes the bar 52 points tall
++// with the traffic lights centred in it, and the page draws its own top bar
++// there (data-window="mac" on <html>, from hooks.server.ts), leaving 88
++// points on the left for the lights.
++//
++// A web view takes every click, so clear native strips on top of it are what
++// drag the window. The page says where its bar has no controls, as spans of
++// [x, width], with a POST to /__titlebar, and a strip goes over each one.
++import { View } from 'bare-native'
++import Toolbar from '#toolbar'
++
++const HEIGHT = 52
++const LIGHTS = 88
++
++let root = null
++let strips = []
++
++export function hideTitleBar(win, content) {
++  root = content
++  const native = win.native
++  const { STYLE_MASK, TITLE_VISIBILITY, TOOLBAR_STYLE } = native.constructor
++  native.styleMask = native.styleMask | STYLE_MASK.FULL_SIZE_CONTENT_VIEW
++  native.titlebarAppearsTransparent = true
++  native.titleVisibility = TITLE_VISIBILITY.HIDDEN
++  native.toolbar = new Toolbar({ identifier: 'holebooks' })
++  native.toolbarStyle = TOOLBAR_STYLE.UNIFIED
++  // Until the page says where its controls are, only the lights' corner drags.
++  place([[0, LIGHTS]])
++}
++
++function place(spans) {
++  for (const strip of strips) root.removeChild(strip)
++  strips = spans.map(([left, width]) => {
++    const strip = new View()
++    strip.style = { position: 'absolute', top: 0, left, width, height: HEIGHT }
++    root.appendChild(strip)
++    return strip
++  })
++}
++
++// Serves POST /__titlebar, returning false for every other request.
++export function serveTitlebar(req, res) {
++  if (root === null || req.url !== '/__titlebar' || req.method !== 'POST') return false
++  let body = ''
++  req.on('data', (chunk) => (body += chunk))
++  req.on('end', () => {
++    try {
++      const spans = JSON.parse(body)
++      place(spans.filter(([x, w]) => Number.isFinite(x) && Number.isFinite(w) && w > 0))
++      res.statusCode = 204
++    } catch {
++      res.statusCode = 400
++    }
++    res.end()
++  })
++  return true
++}
+diff --git a/node_modules/sveltekit-adapter-bare/files/lib/toolbar.darwin.js b/node_modules/sveltekit-adapter-bare/files/lib/toolbar.darwin.js
+new file mode 100644
+index 0000000..473b3c5
+--- /dev/null
++++ b/node_modules/sveltekit-adapter-bare/files/lib/toolbar.darwin.js
+@@ -0,0 +1 @@
++export { default } from 'bare-app-kit/toolbar'
+diff --git a/node_modules/sveltekit-adapter-bare/files/lib/toolbar.js b/node_modules/sveltekit-adapter-bare/files/lib/toolbar.js
+new file mode 100644
+index 0000000..8d280dd
+--- /dev/null
++++ b/node_modules/sveltekit-adapter-bare/files/lib/toolbar.js
+@@ -0,0 +1,2 @@
++// Only macOS has a toolbar; see toolbar.darwin.js.
++export default null
 diff --git a/node_modules/sveltekit-adapter-bare/files/package.json b/node_modules/sveltekit-adapter-bare/files/package.json
-index b47518e..9d5a33c 100644
+index b47518e..fe79a2b 100644
 --- a/node_modules/sveltekit-adapter-bare/files/package.json
 +++ b/node_modules/sveltekit-adapter-bare/files/package.json
-@@ -18,7 +18,7 @@
+@@ -7,18 +7,23 @@
+       "android": "./lib/read-asset.android.js",
+       "default": "./lib/read-asset.js"
+     },
++    "#toolbar": {
++      "darwin": "./lib/toolbar.darwin.js",
++      "default": "./lib/toolbar.js"
++    },
+     "process": {
+       "bare": "bare-process",
+       "default": "process"
+     }
+   },
+   "dependencies": {
++    "bare-app-kit": "^0.3.6",
+     "bare-crypto": "^1.13.4",
+     "bare-fetch": "^2.8.2",
      "bare-fs": "^4.7.1",
      "bare-http1": "^4.5.6",
      "bare-module": "^6.2.0",

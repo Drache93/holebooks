@@ -1,60 +1,123 @@
 // Whole journeys, start to finish, as someone would use the app. These also
 // run in the phone project (Pixel 7 size, touch).
+import type { Page } from '@playwright/test'
 import { test, expect, title } from './fixtures.ts'
 
-test('find a book, read it, finish it, see it counted, and remove it', async ({ page }) => {
-	const year = new Date().getFullYear()
+const phone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 720
 
-	// What the shelf says before.
-	await page.goto('/')
-	const readBefore = Number(await page.locator('.stat-n').first().textContent())
-
-	// Find it on Open Library and add it as currently reading.
-	await page.getByRole('link', { name: 'Add book' }).click()
+test('find a book, log pages from Reading, finish it, see it in the year, and remove it', async ({ page }) => {
+	// Find it on Open Library and add it as currently reading, with the full form.
+	await page.goto('/add')
 	await page.getByPlaceholder('Search by title, author, or ISBN…').fill('dune')
 	await page.locator('.result-btn').first().click()
 	const name = title('Dune')
 	await page.getByLabel('Title *').fill(name)
 	await page.getByText('Currently Reading').click()
 	await page.getByRole('button', { name: 'Add to shelf' }).click()
-	// Still on the form, for the next book; the note opens this one.
-	await expect(page).toHaveURL('/add')
-	await page.locator('.toast').getByRole('link', { name: 'Open' }).click()
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
+	await expect(page.locator('.toast')).toBeVisible()
 
-	// Read some of it.
-	await page.getByRole('button', { name: '+50', exact: true }).click()
-	await expect(page.locator('.prog-n')).toHaveText('50')
-	await page.getByRole('button', { name: '+50', exact: true }).click()
-	await expect(page.locator('.prog-pct-big')).toHaveText('17%')
+	await page.goto('/')
+	await page.waitForLoadState('networkidle')
+	const card = page.locator('.card', { hasText: name })
+	if (phone(page)) {
+		// The page sheet: a jump, then digits on the pad.
+		await card.getByRole('button', { name: 'Log pages' }).click()
+		const sheet = page.getByRole('dialog', { name })
+		await expect(sheet).toContainText('Last time: page 0 of 604')
+		await sheet.getByRole('button', { name: '+25' }).click()
+		await sheet.getByRole('button', { name: '+10' }).click()
+		await expect(sheet.locator('output')).toHaveText('35')
+		await expect(sheet).toContainText('+35 pages today')
+		await sheet.getByRole('button', { name: 'Save page 35' }).click()
+		await expect(page.locator('.toast')).toContainText(`Saved: page 35 of ${name}`)
+		await expect(card.locator('.big')).toHaveText('35')
 
-	// It's on the shelf under Currently Reading, with its progress.
-	await page.getByRole('link', { name: 'Shelf' }).click()
-	const card = page.locator('.rc', { hasText: name })
-	await expect(card).toContainText('17%')
-	await expect(card).toContainText('100 / 604')
+		await card.getByRole('button', { name: 'Log pages' }).click()
+		for (const k of ['1', '0', '0']) await sheet.getByRole('button', { name: k, exact: true }).click()
+		await sheet.getByRole('button', { name: 'Save page 100' }).click()
+	} else {
+		// The field on the card.
+		await card.getByLabel("I'm on page").fill('35')
+		await card.getByRole('button', { name: 'Save' }).click()
+		await expect(page.locator('.toast')).toContainText(`Saved: page 35 of ${name}`)
+		await card.getByLabel("I'm on page").fill('100')
+		await card.getByRole('button', { name: 'Save' }).click()
+	}
+	await expect(page.locator('.toast')).toContainText('page 100')
+	await page.reload()
+	await expect(card.locator('.big')).toHaveText('100')
 
-	// Finish it with five stars.
-	await card.click()
-	await page.getByRole('button', { name: '5 star' }).click()
-	await page.getByRole('button', { name: 'Mark as finished' }).click()
-	await expect(page.locator('.status-pill')).toHaveText('Finished')
+	// Finish it with five stars and a line.
+	await card.getByRole('button', { name: 'Finished' }).click()
+	const finish = page.getByRole('dialog', { name })
+	await finish.locator('label', { hasText: '5 stars' }).click()
+	await finish.getByLabel('A line to remember it by').fill('Spice must flow.')
+	await finish.getByRole('button', { name: `Add to ${new Date().getFullYear()}` }).click()
+	// Other tests share the library, so the count is only checked for shape.
+	await expect(page.locator('.toast')).toContainText(new RegExp(`Finished ${name}: book \\d+ of \\d+ this year`))
+	await expect(card).toHaveCount(0)
 
-	// It's counted in this year's reads, with its stars.
-	await page.getByRole('link', { name: 'Shelf' }).click()
-	await expect(page.getByRole('heading', { name: `Read in ${year}` })).toBeVisible()
-	const tile = page.locator('.tile', { hasText: name })
-	await expect(tile).toContainText('★★★★★')
-	await expect(page.locator('.stat-n').first()).toHaveText(String(readBefore + 1))
-	await expect(page.locator('.rc', { hasText: name })).toHaveCount(0)
+	// It's in the year, with its stars.
+	await page.getByRole('link', { name: /^Year/ }).first().click()
+	const finished = phone(page)
+		? page.locator('.list li', { hasText: name })
+		: page.locator('.shelfrow li').filter({ has: page.locator(`a[aria-label^="${name},"]`) })
+	await expect(finished).toContainText('★★★★★')
 
-	// Remove it, and it's gone, and the count is back.
-	await tile.click()
+	// The line is kept with the book; remove it, and it's gone.
+	await page.goto('/shelf')
+	await page.getByPlaceholder('Search your shelf…').fill(name)
+	await page.locator('.tile:visible', { hasText: name }).click()
+	await expect(page.locator('textarea[name="notes"]')).toHaveValue(/Spice must flow\./)
 	await page.getByRole('button', { name: 'Remove from shelf' }).click()
 	await page.getByRole('button', { name: 'Remove', exact: true }).click()
-	await expect(page).toHaveURL('/')
+	await expect(page).toHaveURL('/shelf')
 	await expect(page.getByText(name)).toHaveCount(0)
-	await expect(page.locator('.stat-n').first()).toHaveText(String(readBefore))
+})
+
+test('add a book from the add sheet with one tap, or to another list with a long press', async ({ page }) => {
+	await page.goto('/')
+	await page.waitForLoadState('networkidle')
+	await page.getByRole('link', { name: phone(page) ? 'Add a book' : '+ Add' }).click()
+	const sheet = page.getByRole('dialog', { name: 'Add a book' })
+	await sheet.getByLabel('Search by title, author or ISBN').fill('dune')
+	await sheet.getByRole('button', { name: /^Add Dune by Frank Herbert to To read/ }).click()
+	await expect(page.locator('.toast')).toContainText('Added Dune to To read')
+	await expect(sheet).toHaveCount(0)
+
+	// The other lists, from the ⋯ beside a result (or a long press).
+	await page.getByRole('link', { name: phone(page) ? 'Add a book' : '+ Add' }).click()
+	await sheet.getByLabel('Search by title, author or ISBN').fill('dune messiah')
+	await sheet.getByRole('button', { name: 'Add Dune Messiah to another list' }).click()
+	await sheet.getByRole('group', { name: 'Add Dune Messiah to' }).getByRole('button', { name: 'Reading' }).click()
+	await expect(page.locator('.toast')).toContainText('Added Dune Messiah to Reading')
+	await expect(page.locator('.card', { hasText: 'Dune Messiah' })).toBeVisible()
+
+	// Put things back for the other tests.
+	for (const t of ['Dune Messiah', 'Dune']) {
+		await page.goto('/shelf')
+		await page.getByPlaceholder('Search your shelf…').fill(t)
+		const tile = page.locator('.tile:visible').filter({ has: page.locator('.ttl', { hasText: new RegExp(`^${t}$`) }) }).first()
+		await tile.click()
+		await page.getByRole('button', { name: 'Remove from shelf' }).click()
+		await page.getByRole('button', { name: 'Remove', exact: true }).click()
+		await expect(page).toHaveURL('/shelf')
+	}
+})
+
+test('set the year\'s goal in Settings and see it on Year', async ({ page }) => {
+	await page.goto('/settings')
+	await page.waitForLoadState('networkidle')
+	const goal = page.getByLabel(/^Goal: \d+ books$/)
+	const before = Number((await goal.textContent())!.trim())
+	await page.getByRole('button', { name: 'One more book' }).click()
+	await expect(goal).toHaveText(String(before + 1))
+	await page.getByRole('link', { name: /^Year/ }).first().click()
+	await expect(page.locator('[role="img"]:visible').first()).toHaveAttribute('aria-label', new RegExp(` of ${before + 1} books`))
+	await page.goto('/settings')
+	await page.waitForLoadState('networkidle')
+	await page.getByRole('button', { name: 'One fewer book' }).click()
+	await expect(goal).toHaveText(String(before))
 })
 
 test('plan a book, start it, pause it', async ({ page }) => {
@@ -67,25 +130,24 @@ test('plan a book, start it, pause it', async ({ page }) => {
 	await page.locator('.toast').getByRole('link', { name: 'Open' }).click()
 	await expect(page.locator('.status-pill')).toHaveText('Want to read')
 
-	await page.getByRole('link', { name: 'Shelf' }).click()
-	await page.locator('.tile', { hasText: name }).click()
+	await page.goto('/shelf')
+	await page.getByPlaceholder('Search your shelf…').fill(name)
+	await page.locator('.tile:visible', { hasText: name }).click()
 	await page.getByRole('button', { name: 'Start reading' }).click()
 	await page.getByRole('button', { name: '+25', exact: true }).click()
 	await expect(page.locator('.prog-pct-big')).toHaveText('25%')
 
 	await page.getByRole('button', { name: 'Stop reading' }).click()
 	await expect(page.locator('.status-pill')).toHaveText('Want to read')
-	await page.getByRole('link', { name: 'Shelf' }).click()
-	await expect(page.locator('.tile', { hasText: name })).toBeVisible()
+	await page.goto('/shelf')
+	await page.getByPlaceholder('Search your shelf…').fill(name)
+	await expect(page.locator('.tile:visible', { hasText: name })).toBeVisible()
 })
 
 test('the shelf search finds by author as well as title', async ({ page }) => {
-	await page.goto('/')
+	await page.goto('/shelf')
 	await page.getByPlaceholder('Search your shelf…').fill('ishiguro')
-	await expect(page.locator('.rc-title, .tile-title')).toHaveText(
-		['The Remains of the Day', 'Never Let Me Go'],
-		{ useInnerText: true }
-	)
+	await expect(page.locator('.tile:visible .ttl')).toHaveText(['The Remains of the Day', 'Never Let Me Go'])
 })
 
 test('add a book with no art, give it a photo for a cover, see it on the shelf', async ({ page }) => {
@@ -104,8 +166,9 @@ test('add a book with no art, give it a photo for a cover, see it on the shelf',
 	await expect(page.locator('.hero .cover-photo')).toBeVisible()
 	await expect(page.getByText('Change cover')).toBeVisible()
 
-	await page.getByRole('link', { name: 'Shelf' }).click()
-	const tile = page.locator('.tile', { hasText: name })
+	await page.goto('/shelf')
+	await page.getByPlaceholder('Search your shelf…').fill(name)
+	const tile = page.locator('.tile:visible', { hasText: name })
 	await expect(tile.locator('.cover-photo')).toBeVisible()
 	await expect(tile.locator('.cover-initials')).toHaveCount(0)
 })

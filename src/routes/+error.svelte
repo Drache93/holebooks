@@ -12,7 +12,7 @@
 			? 'It may have been removed, or the link is out of date.'
 			: (page.error?.message ?? 'Try again in a moment.')}
 	</p>
-	<a href="/" class="home">Back to your shelf</a>
+	<a href="/shelf" class="home">Back to your shelf</a>
 </main>
 
 <style>
@@ -48,10 +48,11 @@
 	.home {
 		display: inline-block;
 		padding: 11px 22px;
-		border-radius: 99px;
-		background: var(--text);
-		color: var(--bg);
-		font-weight: 600;
+		border-radius: 4px;
+		background: var(--accent);
+		color: var(--on-accent);
+		font-family: var(--font-serif);
+		font-weight: 500;
 		text-decoration: none;
 	}
 </style>
