@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms'
+	import { invalidateAll } from '$app/navigation'
 	import type { PageData, ActionData } from './$types'
 
 	let { data, form }: { data: PageData; form: ActionData } = $props()
@@ -9,6 +10,14 @@
 	const code = $derived(form && 'code' in form ? form.code : data.code)
 
 	let busy = $state<string | null>(null)
+
+	// While a code is on show, look every second for a device typing it, so
+	// its user can be asked.
+	$effect(() => {
+		if (!code) return
+		const timer = setInterval(() => invalidateAll(), 1000)
+		return () => clearInterval(timer)
+	})
 
 	function working(what: string) {
 		return () => {
@@ -78,8 +87,21 @@
 			{#if self?.admin}
 				<section class="card" aria-labelledby="add">
 					<h2 id="add" class="card-label">Add a device</h2>
-					{#if code}
-						<p>On the other device, open Devices and type this code. It works for ten minutes.</p>
+					{#if data.asking}
+						<div class="asking" role="alertdialog" aria-labelledby="asking-h">
+							<p id="asking-h"><strong>{data.asking.name}</strong> wants to join this library.</p>
+							<p class="small">Only allow it if it’s your device and you just typed the code there. It will see and change every book.</p>
+							<div class="row">
+								<form method="POST" action="?/allow" use:enhance={working('allow')}>
+									<button class="btn allow-btn" disabled={busy !== null}>Allow</button>
+								</form>
+								<form method="POST" action="?/deny" use:enhance={working('deny')}>
+									<button class="btn btn-quiet deny-btn" disabled={busy !== null}>Deny</button>
+								</form>
+							</div>
+						</div>
+					{:else if code}
+						<p>On the other device, open Devices and type this code. It works for ten minutes. You’ll be asked before it’s let in.</p>
 						<p class="code" aria-label="Code">{code}</p>
 						<form method="POST" action="?/close" use:enhance={working('close')}>
 							<button class="btn btn-quiet">Done</button>
@@ -245,6 +267,22 @@
 	.btn:disabled {
 		opacity: 0.6;
 		cursor: default;
+	}
+
+	.asking {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		color: var(--text);
+	}
+
+	.asking p {
+		margin: 0;
+	}
+
+	.asking .small {
+		font-size: 0.875rem;
+		color: var(--text-2);
 	}
 
 	.btn-quiet {

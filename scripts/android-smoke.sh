@@ -47,6 +47,11 @@ adb exec-out screencap -p > out/android.png
 # crash here is what an edge swipe did in v0.4.
 closed=skip
 if [ -n "$pid" ]; then
+  # What has the focus, and whether the app registered for back, when it's
+  # pressed: for when the press goes astray.
+  echo "--- before back"
+  adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -4
+  adb logcat -d | grep -E "CoreBackPreview.*holebooks" | tail -4
   adb shell input keyevent KEYCODE_BACK
   closed=no
   i=0
