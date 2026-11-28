@@ -42,6 +42,49 @@ jobs:
           name: holebooks-apk
           path: out/holebooks-android-arm64/*.apk
           if-no-files-found: error
+  emulator:
+    runs-on: ubuntu-latest
+    name: Launch on Android emulator
+    # Builds the app for x86_64 and opens it in an emulator: fails if it
+    # crashes or never starts. The logcat and a screenshot are uploaded.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          package-manager-cache: false
+          node-version: 22
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Android SDK platform and build tools
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: Hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -la /dev/kvm
+      - run: npm ci
+      - name: Stable debug key
+        run: mkdir -p ~/.android && cp resources/debug.keystore ~/.android/debug.keystore
+      - run: HOST=android-x64 scripts/build-android.sh
+      - name: Start the emulator
+        run: mkdir -p out && sh scripts/android-emulator.sh
+      - name: Launch
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" sh scripts/android-smoke.sh out/holebooks-android-x64/*.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-emulator
+          path: |
+            out/logcat.txt
+            out/logcat-crash.txt
+            out/android.png
+            out/emulator.txt
+          if-no-files-found: ignore
   macos:
     runs-on: macos-latest
     name: Build macOS app
