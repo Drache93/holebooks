@@ -130,6 +130,8 @@ test.describe('Book detail — notes', () => {
 		await page.locator('.rc').first().click()
 		await page.waitForURL(/\/book\//)
 		const url = page.url()
+		// Typing before the page hydrates is lost when Svelte sets the textarea's value
+		await page.waitForLoadState('networkidle')
 
 		const ta = page.locator('.notes-ta')
 		await ta.fill('A really good book.')
