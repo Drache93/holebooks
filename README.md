@@ -1,21 +1,82 @@
 # Holebooks
 
-A personal reading tracker. Track what you're reading, what you've read, and what you want to read next — with book cover art, progress tracking, and star ratings.
+A personal reading journal for your phone and computer. Open it and the books you're reading are right there: say what page you're on, mark a book finished with a few stars and a line to remember it by, and watch the year add up. Your library lives on your own devices, shared between them with a code, with no account and no server.
 
-![Holebooks running on macOS and Android](demo.png)
+<img src="docs/screens/reading-desktop.png" alt="Reading, the first screen, on a Mac" width="68%"> <img src="docs/screens/reading-phone.png" alt="Reading, the first screen, on a phone" width="28%">
 
 Built with [SvelteKit](https://svelte.dev/docs/kit) on the [Bare](https://github.com/holepunchto/bare) runtime, packaged as a native desktop and Android app via [`sveltekit-adapter-bare`](https://github.com/holepunchto/sveltekit-adapter-bare).
 
-## Features
+## Guide
 
-- Search and add books via Open Library
-- Track reading status: Want to Read, Reading, Read
-- Progress tracking with page counts
-- Star ratings and read dates
-- Book cover art kept on the device
-- One library across your phone and computer: link them with a code, and every device can add and change books
-- Back up and restore: export the whole library (with covers) as one JSON file, and import it on another install. Books already on the shelf are updated, not duplicated
-- Works on macOS and Android
+Holebooks has four sections. On a computer they're in the bar along the top, with **Add a book** and Settings on the right; on the Mac the window's title bar is hidden and the traffic lights sit above it. On a phone they're in the tab bar along the bottom, with **+** in the middle to add a book.
+
+### Reading
+
+The first screen. Each book you're reading has a card with how far you've got.
+
+- **Log a page:** type the page you're on, or tap **+10** or **+25**, then **Save**. The percentage follows as you type.
+- **Up next:** the books you want to read, longest waiting first. **Start** moves one into Reading.
+- **This year:** a ring of books finished against your goal, whether you're ahead of or behind an even pace, and pages read. Tap it for the Year.
+- With nothing on the shelf yet, Reading offers to add your first book or restore a backup.
+
+### Finishing a book
+
+**Finished it** on a card opens a sheet: give it stars, write a line to remember it by (kept with the book's notes), and **Mark as finished**. It's dated today; **Not today?** picks another day. It rises from the bottom on a phone and sits in the middle on a computer.
+
+<img src="docs/screens/finish-desktop.png" alt="The finish sheet, on a Mac" width="68%"> <img src="docs/screens/finish-phone.png" alt="The finish sheet, on a phone" width="28%">
+
+### Shelf
+
+Everything in one place: what you're reading, what you read in a year (the arrows step through years), and what you want to read. Search finds books by title or author. Tap any book to open it.
+
+<img src="docs/screens/shelf-desktop.png" alt="The shelf, on a Mac" width="68%"> <img src="docs/screens/shelf-phone.png" alt="The shelf, on a phone" width="28%">
+
+### Year
+
+Your goal and how it's going: the ring, your pace, pages read and your average stars, a chart of books finished each month, and every book finished, newest first, with its stars and date. **Change goal** sets how many books you mean to read; the arrows step back through earlier years.
+
+<img src="docs/screens/year-desktop.png" alt="The year, on a Mac" width="68%"> <img src="docs/screens/year-phone.png" alt="The year, on a phone" width="28%">
+
+### A book
+
+Everything about one book: its cover (tap **Add cover** for a photo, or the camera on a phone), progress with **+1** to **+50** or an exact page, stars and the finish date, notes, and details such as title, author, genre and pages. **Stop reading** puts it back on your list; **Remove from shelf** deletes it after asking. **Back** returns to wherever you opened it from.
+
+<img src="docs/screens/book-desktop.png" alt="A book being read, on a Mac" width="68%"> <img src="docs/screens/book-phone.png" alt="A book being read, on a phone" width="28%">
+
+### Add a book
+
+Search Open Library by title, author or ISBN and pick a result to fill in the details and cover, or type them yourself. Choose **Want to Read**, **Currently Reading** or **Already Read** (which asks when you finished). The form stays open for the next book, and a note at the bottom opens the one just added.
+
+<img src="docs/screens/add-desktop.png" alt="Adding a book, with search results, on a Mac" width="68%"> <img src="docs/screens/add-phone.png" alt="Adding a book, with search results, on a phone" width="28%">
+
+### Settings
+
+Your yearly reading goal, the theme (System, Light or Dark), and the way to your library's backups and linked devices.
+
+<img src="docs/screens/settings-desktop.png" alt="Settings, on a Mac" width="68%"> <img src="docs/screens/settings-phone.png" alt="Settings, on a phone" width="28%">
+
+### Back up and restore
+
+- **Keep a copy in a folder:** every book as a JSON file and every cover as an image, kept up to date as the library changes. Pick a folder synced by Google Drive, Proton Drive or similar and it's backed up off the device too.
+- **Download a backup:** one zip of everything, or **Copy as text** where downloads aren't possible.
+- **Find missing covers:** looks up a cover on Open Library for every book without one.
+- **Import:** a Holebooks backup, zip or JSON. Books already on the shelf are updated, not added twice; **Replace** swaps the whole shelf for the file instead.
+
+<img src="docs/screens/backup-desktop.png" alt="Back up and restore, on a Mac" width="68%"> <img src="docs/screens/backup-phone.png" alt="Back up and restore, on a phone" width="28%">
+
+### Devices
+
+One library across your phone and computer. On the device that has your books, **Show a code** gives a ten-character code; type it under **Join another device's library** on the other, then **Allow** it on the first. Every linked device can add and change books, and changes reach the others whenever they're both online. A device can be removed here too.
+
+<img src="docs/screens/devices-desktop.png" alt="Devices, on a Mac" width="68%"> <img src="docs/screens/devices-phone.png" alt="Devices, on a phone" width="28%">
+
+### Light and dark
+
+Holebooks follows your system's light or dark mode, or keeps the one you pick in Settings.
+
+<img src="docs/screens/reading-desktop-dark.png" alt="Reading in dark mode, on a Mac" width="68%"> <img src="docs/screens/reading-phone-dark.png" alt="Reading in dark mode, on a phone" width="28%">
+
+The screenshots are taken with the sample library by `scripts/readme-screens.cjs`.
 
 ## Stack
 
