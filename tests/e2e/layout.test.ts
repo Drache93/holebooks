@@ -2,7 +2,7 @@
 // every width, no sideways scroll on the page, nothing past the edge of the
 // screen, and nothing clipped without an ellipsis.
 import type { Page } from '@playwright/test'
-import { test, expect } from './fixtures.ts'
+import { test, expect, addBook } from './fixtures.ts'
 import { SCREENS, WIDTHS } from './screens.ts'
 
 const layoutProblems = (page: Page) =>
@@ -75,17 +75,13 @@ for (const width of WIDTHS) {
 
 test('a very long title and author still fit on a phone', async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 800 })
-	const res = await page.request.post('/add', {
-		multipart: {
-			title: 'Supercalifragilisticexpialidocious and the Extraordinarily Long Subtitle of Everything',
-			author: 'Hubert Blaine Wolfeschlegelsteinhausenbergerdorff Sr.',
-			status: 'reading',
-			totalPages: '1000'
-		},
-		headers: { accept: 'text/html' },
-		maxRedirects: 0
+	const id = await addBook(page.request, {
+		title: 'Supercalifragilisticexpialidocious and the Extraordinarily Long Subtitle of Everything',
+		author: 'Hubert Blaine Wolfeschlegelsteinhausenbergerdorff Sr.',
+		status: 'reading',
+		totalPages: 1000
 	})
-	const path = res.headers().location
+	const path = `/book/${id}`
 	await page.goto(path)
 	expect(await layoutProblems(page)).toEqual([])
 	await page.goto('/')

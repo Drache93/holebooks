@@ -32,6 +32,16 @@ export const SCREENS: Screen[] = [
 		}
 	},
 	{ name: 'add a book, already read', path: '/add', open: (p) => p.getByText('Already Read').click() },
+	{
+		name: 'add a book, just added',
+		path: '/add',
+		open: async (p) => {
+			await p.getByLabel('Title *').fill('A Very Long Title That Will Not Fit In The Note At Phone Width')
+			await p.getByLabel('Author *').fill('Ann Author')
+			await p.getByRole('button', { name: 'Add to shelf' }).click()
+			await p.locator('.toast .initials').waitFor()
+		}
+	},
 	{ name: 'book being read', path: '/book/1' },
 	{
 		name: 'book being read, every panel open',

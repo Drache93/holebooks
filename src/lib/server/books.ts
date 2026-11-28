@@ -266,11 +266,17 @@ export async function putBook(db: DB, book: Book): Promise<void> {
 	await db.put(bookPath(book.id), json(book), { inline: 'json' })
 }
 
-export async function createBook(db: DB, data: Omit<Book, 'id' | 'dateAdded'>): Promise<Book> {
+// A new book, with its cover kept unless `cover` is false, as when the add
+// form fetches it afterwards so adding doesn't wait on Open Library.
+export async function createBook(
+	db: DB,
+	data: Omit<Book, 'id' | 'dateAdded'>,
+	{ cover = true }: { cover?: boolean } = {}
+): Promise<Book> {
 	const id = crypto.randomUUID()
 	const book: Book = { ...data, id, dateAdded: new Date().toISOString().slice(0, 10) }
 	await putBook(db, book)
-	if (book.coverUrl) await cacheCoverImage(db, id, book.coverUrl)
+	if (cover && book.coverUrl) await cacheCoverImage(db, id, book.coverUrl)
 	return (await getBook(db, id))!
 }
 

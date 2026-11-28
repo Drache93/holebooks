@@ -5,12 +5,13 @@ import crypto from 'hypercore-crypto'
 import b4a from 'b4a'
 import storage from 'bare-storage'
 import path from 'path'
-import { seedIfEmpty, migrateCoverImages, putBook, putCover, getAllBooks } from './books.ts'
+import { seedIfEmpty, migrateCoverImages, putBook, putCover, getAllBooks, cacheCoverImage } from './books.ts'
+import type { Book } from '../types.ts'
 import { readLegacy } from './legacy.ts'
 import Devices from './devices.ts'
 import FolderSync from './folder.ts'
 import type { ZipJob } from './zip.ts'
-import { findMissingCovers, type CoverSearch } from './library.ts'
+import { findMissingCovers, findCover, type CoverSearch } from './library.ts'
 
 // The library: a beedrive of book files, shared by every linked device.
 export type DB = Beedrive
@@ -30,6 +31,8 @@ export interface AppOptions {
 // again, and the wait between searches when the app looks on its own.
 const RETRY_AFTER = 30 * 24 * 60 * 60 * 1000
 const PAUSE = 500
+// The longest a cover's address waits for a just-added book's cover to arrive.
+const COVER_WAIT = 15000
 
 // Which drive this device has open, kept in a local core's user data: the
 // store namespace it lives in, and the drive's block encryption key, which
@@ -54,6 +57,8 @@ export default class HolebooksApp extends ReadyResource {
 	lookups: boolean
 	_lookup: Promise<unknown> = Promise.resolve()
 	_finding = 0
+	// Covers of books just added, still being fetched, by book id.
+	_covers = new Map<string, Promise<boolean>>()
 
 	constructor(dir: string, opts: AppOptions = {}) {
 		super()
@@ -107,6 +112,34 @@ export default class HolebooksApp extends ReadyResource {
 		const done = () => this._finding--
 		lookup.then(done, done)
 		return lookup
+	}
+
+	// Fetch a book's cover after it's been added, so adding is instant: from
+	// its link if it has one, else looked up on Open Library by title and
+	// author. True if one was kept. The shelf counts it as a lookup, and the
+	// cover's address waits for it (see coverReady).
+	fetchCover(book: Book): Promise<boolean> {
+		const db = this.db!
+		const run = (book.coverUrl ? cacheCoverImage(db, book.id, book.coverUrl) : findCover(db, book))
+			// The app may close before it's done: the book keeps its initials, and
+			// the next open looks again.
+			.catch(() => false)
+		this._covers.set(book.id, run)
+		run.then(() => {
+			if (this._covers.get(book.id) === run) this._covers.delete(book.id)
+		})
+		return this.track(run)
+	}
+
+	// Wait for a cover being fetched for a just-added book, up to `timeout`
+	// milliseconds. At once if there's none.
+	async coverReady(id: string, timeout = COVER_WAIT): Promise<void> {
+		const pending = this._covers.get(id)
+		if (!pending) return
+		let timer: ReturnType<typeof setTimeout> | undefined
+		const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, timeout)))
+		await Promise.race([pending, late])
+		clearTimeout(timer)
 	}
 
 	async _findMissingCovers(retry: boolean): Promise<CoverSearch> {

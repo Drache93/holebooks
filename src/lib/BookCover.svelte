@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { initials } from '$lib/cover'
+
 	interface Props {
 		title: string
 		color: { bg: string; accent: string; text: string }
@@ -27,15 +29,6 @@
 	let missed = $state<string[]>([])
 	const src = $derived(tries.find((t) => !missed.includes(t)))
 	const none = $derived(!src)
-
-	function initials(t: string) {
-		return t
-			.split(' ')
-			.filter((w) => w.length > 2)
-			.slice(0, 2)
-			.map((w) => w[0].toUpperCase())
-			.join('')
-	}
 
 	function handleError() {
 		if (src) missed = [...missed, src]

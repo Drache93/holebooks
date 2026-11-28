@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms'
+	import type { SubmitFunction } from '@sveltejs/kit'
 	import type { ActionData } from './$types'
+	import Toast from '$lib/Toast.svelte'
+	import AddedCover from '$lib/AddedCover.svelte'
 
 	let { form }: { form: ActionData } = $props()
 
@@ -73,6 +76,26 @@
 	function clear() {
 		selected = null
 		titleInput = authorInput = genreInput = pagesInput = isbnInput = coverUrl = ''
+	}
+
+	// Adding stays on this page, ready for the next book: the form empties and
+	// a note says what was added, with a link to it. The status and finish
+	// date are kept, as a run of books is often added the same way.
+	let adding = $state(false)
+	// Whether the note's cover is still coming, which keeps the note up.
+	let fetching = $state(true)
+
+	const submit: SubmitFunction = () => {
+		adding = true
+		return async ({ result, update }) => {
+			adding = false
+			if (result.type === 'success') {
+				clear()
+				fetching = true
+				window.scrollTo({ top: 0 })
+			}
+			await update({ reset: false })
+		}
 	}
 
 	const statuses = [
@@ -157,7 +180,7 @@
 			</div>
 
 			<!-- Book form -->
-			<form method="POST" enctype="multipart/form-data" use:enhance class="form-stack">
+			<form method="POST" enctype="multipart/form-data" use:enhance={submit} class="form-stack">
 				{#if form?.error}
 					<div class="error-msg">{form.error}</div>
 				{/if}
@@ -211,11 +234,29 @@
 					{/if}
 				</div>
 
-				<button type="submit" class="submit-btn">Add to shelf</button>
+				<button type="submit" class="submit-btn" disabled={adding}>
+					{adding ? 'Adding…' : 'Add to shelf'}
+				</button>
 			</form>
 
 		</div>
 	</div>
+
+	{#if form?.added}
+		{@const added = form.added}
+		{#key added.id}
+			<Toast
+				message="Added “{added.title}”"
+				duration={6000}
+				hold={fetching}
+				action={{ label: 'Open', href: `/book/${added.id}` }}
+			>
+				{#snippet icon()}
+					<AddedCover id={added.id} title={added.title} onsettle={() => (fetching = false)} />
+				{/snippet}
+			</Toast>
+		{/key}
+	{/if}
 </div>
 
 <style>
@@ -258,6 +299,9 @@
 	/* ── Body ── */
 	.body {
 		padding: 24px var(--page-pad);
+		/* Room under the button for the note that says a book was added, so
+		   the next book can be added without dismissing it. */
+		padding-bottom: calc(96px + env(safe-area-inset-bottom));
 	}
 
 	.body-inner {
@@ -550,6 +594,7 @@
 		transition: opacity 0.15s, transform 0.1s;
 	}
 
+	.submit-btn:disabled { opacity: 0.7; }
 	.submit-btn:hover { opacity: 0.9; }
 	.submit-btn:active { transform: scale(0.99); }
 
