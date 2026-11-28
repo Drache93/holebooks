@@ -1,5 +1,5 @@
 import { test, expect, vi } from 'vitest'
-import { typing, watch } from '../../src/lib/live.ts'
+import { typing, listen } from '../../src/lib/live.ts'
 
 const el = (tagName: string, more: object = {}) => ({ tagName, ...more }) as unknown as Element
 
@@ -15,27 +15,82 @@ test('a load waits while the user types in a field, not while a button has focus
 	expect(typing(el('DIV', { isContentEditable: true }))).toBe(true)
 })
 
-test('a page loads again each time the version moves on, and not at first', async () => {
-	const versions = ['a', 'a', 'b', 'b', 'c']
-	const read = vi.fn(async () => versions.shift() ?? 'c')
-	const changed = vi.fn()
-	const stop = watch(read, changed, 1)
-	await vi.waitFor(() => expect(read.mock.calls.length).toBeGreaterThanOrEqual(6))
-	expect(changed).toHaveBeenCalledTimes(2)
-	stop()
-	const calls = read.mock.calls.length
-	await new Promise((r) => setTimeout(r, 20))
-	expect(read.mock.calls.length, 'stopped').toBeLessThanOrEqual(calls + 1)
+test('every listener on a page shares one stream, and hears only its kind', () => {
+	const target = new EventTarget()
+	const open = vi.fn(() => target as unknown as EventSource)
+	const library = vi.fn()
+	const backup = vi.fn()
+	const stopLibrary = listen('library', library, open)
+	listen('backup', backup, open)
+	expect(open).toHaveBeenCalledTimes(1)
+	expect(open).toHaveBeenCalledWith('/api/events')
+
+	target.dispatchEvent(new MessageEvent('backup', { data: '{"folder":{"state":"syncing"}}' }))
+	expect(backup).toHaveBeenCalledWith({ folder: { state: 'syncing' } })
+	expect(library).not.toHaveBeenCalled()
+
+	target.dispatchEvent(new MessageEvent('library', { data: '{}' }))
+	expect(library).toHaveBeenCalledTimes(1)
+	stopLibrary()
+	target.dispatchEvent(new MessageEvent('library', { data: '{}' }))
+	expect(library, 'stopped').toHaveBeenCalledTimes(1)
 })
 
-test('a failed ask is tried again', async () => {
-	let n = 0
-	const read = vi.fn(async () => {
-		if (++n === 2) throw new Error('closing')
-		return n < 3 ? 'a' : 'b'
-	})
-	const changed = vi.fn()
-	const stop = watch(read, changed, 1)
-	await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(1))
-	stop()
+test('a page loads again on a change, but not mid-typing or mid-navigation', async () => {
+	vi.resetModules()
+	const navigation = await import('$app/navigation')
+	const svelte = await import('svelte')
+	const invalidateAll = vi.spyOn(navigation, 'invalidateAll').mockResolvedValue()
+	let navigate: ((nav: { complete: Promise<void> }) => void) | null = null
+	vi.spyOn(navigation, 'beforeNavigate').mockImplementation((fn) => void (navigate = fn as never))
+	vi.spyOn(svelte, 'onMount').mockImplementation((fn) => void fn())
+	const stream = new EventTarget()
+	vi.stubGlobal(
+		'EventSource',
+		class {
+			constructor() {
+				return stream
+			}
+		}
+	)
+	const page = new EventTarget() as EventTarget & {
+		activeElement: Element | null
+	}
+	page.activeElement = null
+	vi.stubGlobal('document', page)
+
+	const { followChanges } = await import('../../src/lib/live.ts')
+	followChanges()
+	const change = (what: string) => stream.dispatchEvent(new MessageEvent(what, { data: '{}' }))
+
+	change('library')
+	expect(invalidateAll).toHaveBeenCalledTimes(1)
+	change('backup')
+	expect(invalidateAll, 'backup only updates its own panel').toHaveBeenCalledTimes(1)
+
+	// Typing: once the field is left.
+	page.activeElement = el('TEXTAREA')
+	change('devices')
+	change('covers')
+	expect(invalidateAll).toHaveBeenCalledTimes(1)
+	page.activeElement = null
+	page.dispatchEvent(new Event('focusout'))
+	await new Promise((r) => setTimeout(r, 0))
+	expect(invalidateAll).toHaveBeenCalledTimes(2)
+
+	// Going to another page: once there, or once it's given up.
+	let arrive = () => {}
+	navigate!({ complete: new Promise<void>((resolve) => (arrive = resolve)) })
+	change('library')
+	expect(invalidateAll).toHaveBeenCalledTimes(2)
+	arrive()
+	await new Promise((r) => setTimeout(r, 0))
+	expect(invalidateAll).toHaveBeenCalledTimes(3)
+	navigate!({ complete: Promise.reject(new Error('cancelled')) })
+	await new Promise((r) => setTimeout(r, 0))
+	change('library')
+	expect(invalidateAll).toHaveBeenCalledTimes(4)
+
+	vi.unstubAllGlobals()
+	vi.restoreAllMocks()
 })

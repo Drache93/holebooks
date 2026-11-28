@@ -139,6 +139,7 @@ export default class Devices {
 				// library to the new device.
 				this._used = true
 				this.code = null
+				this.app.changed('devices')
 			}
 		})
 		this.code = code
@@ -165,6 +166,7 @@ export default class Devices {
 	_ask(name: string): Promise<boolean> {
 		if (this.asking !== null) return Promise.resolve(false)
 		this.asking = { name: clip(name) || 'Unnamed device' }
+		this.app.changed('devices')
 		return new Promise((resolve) => (this._decide = resolve))
 	}
 
@@ -172,7 +174,10 @@ export default class Devices {
 		const decide = this._decide
 		this.asking = null
 		this._decide = null
-		if (decide) decide(allowed)
+		if (decide) {
+			this.app.changed('devices')
+			decide(allowed)
+		}
 	}
 
 	// Stop accepting the code on show. A device still asking is kept out.
@@ -195,7 +200,7 @@ export default class Devices {
 
 		const { seed, key } = keys(code)
 		const { invite } = BlindPairing.createInvite(key, { seed })
-		this.joining = 'waiting'
+		this._join('waiting')
 		try {
 			const next = await this.app._nextWriter()
 			const userData = b4a.from(JSON.stringify({ name: clip(name), writer: hex(next.key) }))
@@ -204,14 +209,14 @@ export default class Devices {
 			const old = await this.app._switch(next.name, b4a.from(answer.key, 'hex'), answer.encryption)
 			this._share()
 			console.log('[devices] let in; waiting for the library')
-			this.joining = 'arriving'
+			this._join('arriving')
 			await this._arrived()
 			console.log('[devices] library arrived; adding this device’s books')
-			this.joining = 'copying'
+			this._join('copying')
 			await this.app._adopt(old)
 			console.log('[devices] joined')
 		} finally {
-			this.joining = null
+			this._join(null)
 		}
 		return true
 	}
@@ -258,11 +263,33 @@ export default class Devices {
 	// the op adding this device as a writer: a drive can't be written before
 	// either. The second can come after the first, and a write before it
 	// fails ("Not writable"), as a join with books of its own did.
+	_join(step: Devices['joining']): void {
+		this.joining = step
+		this.app.changed('devices')
+	}
+
+	// Checked again on each change to the drive (an op applied, this device
+	// made a writer), never on a timer.
 	async _arrived(): Promise<void> {
 		const end = Date.now() + ARRIVE
-		while (!(await this._before(end, this._ready()))) {
-			await this._before(end, this.db.update())
-			await sleep(100)
+		const auto = this.db.auto
+		const bee = this.db.view.bee
+		let wake = noop
+		const onchange = () => wake()
+		auto.on('update', onchange)
+		auto.on('writable', onchange)
+		bee.on('update', onchange)
+		try {
+			for (;;) {
+				// Before the check, so a change during it isn't missed.
+				const changed = new Promise<void>((resolve) => (wake = resolve))
+				if (await this._before(end, this._ready())) return
+				await this._before(end, changed)
+			}
+		} finally {
+			auto.off('update', onchange)
+			auto.off('writable', onchange)
+			bee.off('update', onchange)
 		}
 	}
 
@@ -373,10 +400,6 @@ function clip(name: string): string {
 
 function hex(key: Uint8Array): string {
 	return b4a.toString(key, 'hex')
-}
-
-function sleep(ms: number): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 function noop() {}

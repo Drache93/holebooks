@@ -17,7 +17,7 @@ test('a change elsewhere doesn’t undo a note being typed', async ({ page }) =>
 	await notes.click()
 	await notes.fill('Half a thought')
 	await addBook(page.request, { title: title('Meanwhile') })
-	// Longer than the page waits between asks.
+	// Longer than a pushed change takes to arrive.
 	await page.waitForTimeout(3500)
 	await expect(notes).toHaveValue('Half a thought')
 })

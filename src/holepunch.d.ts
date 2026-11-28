@@ -10,6 +10,10 @@ declare module 'ready-resource' {
 	abstract class ReadyResource {
 		ready(): Promise<void>
 		close(): Promise<void>
+		readonly closing: Promise<void> | null
+		emit(event: string, ...args: any[]): boolean
+		on(event: string, listener: (...args: any[]) => void): this
+		off(event: string, listener: (...args: any[]) => void): this
 		protected abstract _open(): Promise<void>
 		protected abstract _close(): Promise<void>
 	}
