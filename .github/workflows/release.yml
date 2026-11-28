@@ -76,8 +76,8 @@ jobs:
       # app out widely.
       - name: Stable debug key
         run: mkdir -p ~/.android && cp resources/debug.keystore ~/.android/debug.keystore
-      # bare-build reads the app version from package.json; the build script
-      # writes it into the Android manifest.
+      # bare-build reads the app version from package.json and writes it into
+      # the Android manifest.
       - run: npm pkg set version="$VERSION"
       - name: Signing key
         run: |
@@ -92,11 +92,11 @@ jobs:
         run: scripts/build-android.sh $SIGN
       # Never publish an APK that can't load its own addons: it crashes on start.
       - name: Addons load on the APK's Bare
-        run: node scripts/check-addons.js out/holebooks-android-arm64/Holebooks.apk
+        run: node scripts/check-addons.js out/holebooks-android-arm64/*.apk
       - name: Publish release
         # Creating the release creates the tag on the merged commit.
         run: |
-          mv out/holebooks-android-arm64/Holebooks.apk "out/holebooks-v$VERSION.apk"
+          mv out/holebooks-android-arm64/*.apk "out/holebooks-v$VERSION.apk"
           gh release create "v$VERSION" "out/holebooks-v$VERSION.apk" \
             --target "$GITHUB_SHA" --title "Holebooks v$VERSION" --generate-notes $PRERELEASE
       - name: Remove the key
