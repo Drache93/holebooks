@@ -47,13 +47,16 @@ if [ -n "$pid" ]; then
   done
 fi
 
+echo "--- after back"
+adb shell dumpsys activity activities | grep -iE "holebooks|mResumed|finishing" | head -20
+adb shell dumpsys activity processes | grep -i holebooks | head -5
 adb logcat -d > out/logcat.txt
 adb logcat -d -b crash > out/logcat-crash.txt
 
 echo "--- crash buffer"
 cat out/logcat-crash.txt
 echo "--- app log"
-grep -iE "holebooks|bare|AndroidRuntime|linker|dlopen|DEBUG|chromium|Uncaught|Error" out/logcat.txt | tail -150
+grep -iE "holebooks|back:|closing|closed|bare|AndroidRuntime|linker|dlopen|DEBUG|chromium|Uncaught|Error" out/logcat.txt | tail -150
 
 if [ -z "$pid" ]; then
   echo "FAIL: the app is not running"

@@ -1,5 +1,5 @@
 diff --git a/node_modules/sveltekit-adapter-bare/files/index.js b/node_modules/sveltekit-adapter-bare/files/index.js
-index a77eb65..869ad2b 100644
+index a77eb65..3ddc802 100644
 --- a/node_modules/sveltekit-adapter-bare/files/index.js
 +++ b/node_modules/sveltekit-adapter-bare/files/index.js
 @@ -1,9 +1,11 @@
@@ -22,7 +22,7 @@ index a77eb65..869ad2b 100644
    handler(req, res, () => {
      res.statusCode = 404
      res.end('Not Found')
-@@ -34,19 +37,28 @@ const server = http.createServer((req, res) => {
+@@ -34,19 +37,30 @@ const server = http.createServer((req, res) => {
  let win = null
  let shuttingDown = false
  
@@ -37,6 +37,7 @@ index a77eb65..869ad2b 100644
 +// nothing is left open, so this also runs when Android ends the activity.
 +function close() {
 +  if (closing) return closing
++  console.log('closing')
    const handlers = process.listeners('sveltekit:close')
 -  if (handlers.length) {
 -    await Promise.all(handlers.map((fn) => Promise.resolve().then(fn)))
@@ -47,6 +48,7 @@ index a77eb65..869ad2b 100644
 +      closeBack()
 +      server.close()
 +      server.closeAllConnections()
++      console.log('closed')
 +    })
 +  return closing
 +}
@@ -61,7 +63,7 @@ index a77eb65..869ad2b 100644
    // Closing the native window handle lets the AppKit/GTK event loop exit cleanly
    try {
      win?._native?.close()
-@@ -54,20 +66,26 @@ async function shutdown() {
+@@ -54,20 +68,26 @@ async function shutdown() {
    process.exit(0)
  }
  
@@ -92,10 +94,10 @@ index a77eb65..869ad2b 100644
    // Without this the process keeps running after the window is gone.
 diff --git a/node_modules/sveltekit-adapter-bare/files/lib/back.js b/node_modules/sveltekit-adapter-bare/files/lib/back.js
 new file mode 100644
-index 0000000..44b517f
+index 0000000..300ed6c
 --- /dev/null
 +++ b/node_modules/sveltekit-adapter-bare/files/lib/back.js
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,37 @@
 +// Android's back button and edge swipe. Without a handler Android ends the
 +// activity, which ends Bare. Instead the page goes back in its own history: it
 +// listens on /__back (an event stream) and, at its first page, asks the app to
@@ -107,6 +109,7 @@ index 0000000..44b517f
 +  if (Bare.platform !== 'android') return
 +  back = (await import('bare-navigation-android')).default
 +  back.on('back', () => {
++    console.log(`back: ${clients.size ? 'to the page' : 'closing'}`)
 +    if (clients.size === 0) return back.close()
 +    for (const res of clients) res.write('data: back\n\n')
 +  })
@@ -116,6 +119,7 @@ index 0000000..44b517f
 +export function serveBack(req, res) {
 +  if (back === null || req.url !== '/__back') return false
 +  if (req.method === 'POST') {
++    console.log('back: closing from the first page')
 +    res.end()
 +    back.close()
 +    return true
