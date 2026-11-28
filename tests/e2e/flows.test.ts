@@ -61,7 +61,7 @@ test('find a book, log pages from Reading, finish it, see it in the year, and re
 	await page.getByRole('link', { name: /^Year/ }).first().click()
 	const finished = phone(page)
 		? page.locator('.list li', { hasText: name })
-		: page.locator('.shelfrow li').filter({ has: page.locator(`a[aria-label^="${name},"]`) })
+		: page.locator('.shelfrow li').filter({ hasText: `${name}, finished` })
 	await expect(finished).toContainText('★★★★★')
 
 	// The line is kept with the book; remove it, and it's gone.
@@ -81,7 +81,7 @@ test('add a book from the add sheet with one tap, or to another list with a long
 	await page.getByRole('link', { name: phone(page) ? 'Add a book' : '+ Add' }).click()
 	const sheet = page.getByRole('dialog', { name: 'Add a book' })
 	await sheet.getByLabel('Search by title, author or ISBN').fill('dune')
-	await sheet.getByRole('button', { name: /^Add Dune by Frank Herbert to To read/ }).click()
+	await sheet.getByRole('button', { name: /^Add Dune by Frank Herbert/ }).click()
 	await expect(page.locator('.toast')).toContainText('Added Dune to To read')
 	await expect(sheet).toHaveCount(0)
 

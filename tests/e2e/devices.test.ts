@@ -4,9 +4,9 @@ import { test, expect } from '@playwright/test'
 // can make. Linking two devices runs in tests/unit/devices.test.ts, on a DHT
 // of its own.
 test.describe('Devices', () => {
-	test('is linked from the shelf and names this device', async ({ page }) => {
+	test('is linked from settings and names this device', async ({ page }) => {
 		await page.goto('/settings')
-		await page.getByRole('link', { name: /Devices/ }).click()
+		await page.getByRole('link', { name: 'Link a device' }).click()
 		await expect(page.getByRole('heading', { name: 'Devices' })).toBeVisible()
 		// Typed before hydration, the value is lost when the page takes over.
 		await page.waitForLoadState('networkidle')

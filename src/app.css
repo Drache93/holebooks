@@ -334,3 +334,13 @@ h1, h2, h3, p {
 	outline-offset: 3px;
 	border-radius: 3px;
 }
+
+/* Read out, not shown. */
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
