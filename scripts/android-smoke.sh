@@ -46,6 +46,38 @@ adb exec-out screencap -p > out/android.png
 # Back on the first page closes the app. Bare has to shut down cleanly: a
 # crash here is what an edge swipe did in v0.4.
 closed=skip
+
+# The window with the focus, as dumpsys window shows it.
+focus() {
+  adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r'
+}
+
+# A back press goes to whatever has the focus. On a slow emulator that is
+# sometimes another app's "isn't responding" dialog (the launcher, seen in CI),
+# so the press never reaches the app. Close such an app, which takes its dialog
+# with it, and bring ours back to the front, until ours has the focus.
+if [ -n "$pid" ]; then
+  i=0
+  while [ $i -lt 30 ]; do
+    now=$(focus)
+    case "$now" in
+      *"$app"*) break ;;
+      *"Not Responding: "*)
+        stuck=$(echo "$now" | sed -E 's/.*Not Responding: ([^ }]+).*/\1/')
+        echo "--- $stuck isn't responding; closing it"
+        adb shell am force-stop "$stuck"
+        adb shell am start -n "$app/to.holepunch.bare.Activity" > /dev/null
+        ;;
+      *)
+        adb shell am start -n "$app/to.holepunch.bare.Activity" > /dev/null
+        ;;
+    esac
+    sleep 1
+    i=$((i + 1))
+  done
+  echo "focus before back: $(focus)"
+fi
+
 if [ -n "$pid" ]; then
   # What has the focus, and whether the app registered for back, when it's
   # pressed: for when the press goes astray.
