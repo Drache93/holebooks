@@ -1,7 +1,8 @@
 import { describe, test, expect, vi } from 'vitest'
-import { isActionFailure, isRedirect } from '@sveltejs/kit'
+import { isActionFailure, isHttpError } from '@sveltejs/kit'
 import { load } from '../../src/routes/+page.server.ts'
 import { actions } from '../../src/routes/add/+page.server.ts'
+import { GET as cover } from '../../src/routes/api/books/[id]/cover/+server.ts'
 import { createBook, getAllBooks, getBook, computeYearStats } from '../../src/lib/server/books.ts'
 import type { Book } from '../../src/lib/types.ts'
 import { useApp, form, thrown, stubFetch } from './helpers.ts'
@@ -29,6 +30,26 @@ function add(fields: Partial<Book>) {
 function addForm(fields: Record<string, string | number>) {
 	return actions.default({ request: form(fields), locals: ctx.locals } as never)
 }
+
+// Adds a book through the form and gives back the book, as the form's
+// answer names it.
+async function addThrough(fields: Record<string, string | number>): Promise<Book> {
+	const res = (await addForm(fields)) as { added: { id: string; title: string } }
+	return (await getBook(ctx.app.db!, res.added.id))!
+}
+
+async function coverOf(id: string): Promise<Response> {
+	return cover({ params: { id }, locals: ctx.locals } as never)
+}
+
+// Something to hold an answer back until the test lets it go.
+function gate() {
+	let open!: () => void
+	const opened = new Promise<void>((resolve) => (open = resolve))
+	return { open, opened }
+}
+
+const IMAGE = () => new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } })
 
 const year = new Date().getFullYear()
 
@@ -94,22 +115,72 @@ describe('year stats', () => {
 })
 
 describe('add a book', () => {
-	test('adds it and opens its page', async () => {
-		const err = await thrown(() =>
-			addForm({ title: ' Ulysses ', author: 'James Joyce', status: 'planned', totalPages: 730, genre: 'Modernist', isbn: '', coverUrl: '' })
-		)
-		expect(isRedirect(err)).toBe(true)
-		const location = (err as { location: string }).location
-		expect(location).toMatch(/^\/book\/[\w-]+$/)
-		const book = await getBook(ctx.app.db!, location.split('/').pop()!)
+	test('adds it and stays on the form, naming the book it added', async () => {
+		const res = await addForm({ title: ' Ulysses ', author: 'James Joyce', status: 'planned', totalPages: 730, genre: 'Modernist', isbn: '', coverUrl: '' })
+		const { added } = res as { added: { id: string; title: string } }
+		expect(added).toEqual({ id: expect.any(String), title: 'Ulysses' })
+		const book = await getBook(ctx.app.db!, added.id)
 		expect(book).toMatchObject({ title: 'Ulysses', author: 'James Joyce', status: 'planned', progress: 0, totalPages: 730, genre: 'Modernist' })
 		expect(book?.isbn).toBeUndefined()
 	})
 
 	test('fetches and keeps the cover it was given', async () => {
-		const calls = stubFetch(() => new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } }))
-		await thrown(() => addForm({ title: 'T', author: 'A', coverUrl: 'https://covers.test/1.jpg' }))
+		const calls = stubFetch(IMAGE)
+		const book = await addThrough({ title: 'T', author: 'A', coverUrl: 'https://covers.test/1.jpg' })
+		const res = await coverOf(book.id)
+		expect(res.status).toBe(200)
 		expect(calls).toEqual(['https://covers.test/1.jpg'])
+	})
+
+	test("doesn't wait for the cover, which the cover's address waits for instead", async () => {
+		const slow = gate()
+		stubFetch(async () => {
+			await slow.opened
+			return IMAGE()
+		})
+		// Answered while the cover is still on its way.
+		const book = await addThrough({ title: 'T', author: 'A', coverUrl: 'https://covers.test/slow.jpg' })
+		expect(ctx.app.findingCovers).toBe(true)
+
+		let answered = false
+		const asked = coverOf(book.id).then((res) => ((answered = true), res))
+		await new Promise((resolve) => setTimeout(resolve, 50))
+		expect(answered).toBe(false)
+
+		slow.open()
+		expect((await asked).status).toBe(200)
+		expect(ctx.app.findingCovers).toBe(false)
+	})
+
+	test('a book typed in by hand has its cover looked up by title and author', async () => {
+		const calls = stubFetch((url) =>
+			url.includes('search.json') ? Response.json({ docs: [{ title: 'Dune', cover_i: 42 }] }) : IMAGE()
+		)
+		const book = await addThrough({ title: 'Dune', author: 'Frank Herbert' })
+		expect((await coverOf(book.id)).status).toBe(200)
+		expect(calls[0]).toMatch(/search\.json/)
+		expect((await getBook(ctx.app.db!, book.id))?.coverUrl).toBe('https://covers.openlibrary.org/b/id/42-M.jpg')
+	})
+
+	test("a cover's address waits only so long for a slow fetch", async () => {
+		const slow = gate()
+		stubFetch(async () => {
+			await slow.opened
+			return IMAGE()
+		})
+		const book = await addThrough({ title: 'T', author: 'A', coverUrl: 'https://covers.test/stuck.jpg' })
+		const started = Date.now()
+		await ctx.app.coverReady(book.id, 30)
+		expect(Date.now() - started).toBeLessThan(1000)
+		expect(ctx.app.findingCovers).toBe(true)
+		slow.open()
+		await ctx.app.coverReady(book.id)
+	})
+
+	test('a cover that fails to arrive leaves a 404, so the note shows initials', async () => {
+		stubFetch(() => new Response('', { status: 500 }))
+		const book = await addThrough({ title: 'T', author: 'A', coverUrl: 'https://covers.test/gone.jpg' })
+		expect(isHttpError(await thrown(() => coverOf(book.id)), 404)).toBe(true)
 	})
 
 	test('title and author are required, and the status must be known', async () => {
@@ -126,29 +197,26 @@ describe('add a book', () => {
 	})
 
 	test('"Already read" adds it at 100%', async () => {
-		const err = await thrown(() => addForm({ title: 'T', author: 'A', status: 'read' }))
-		const book = await getBook(ctx.app.db!, (err as { location: string }).location.split('/').pop()!)
-		expect(book?.progress).toBe(100)
+		const book = await addThrough({ title: 'T', author: 'A', status: 'read' })
+		expect(book.progress).toBe(100)
 	})
 
 	test('a book added as "Already read" shows on the shelf', async () => {
-		await thrown(() => addForm({ title: 'Vanished', author: 'A', status: 'read' }))
+		await addThrough({ title: 'Vanished', author: 'A', status: 'read' })
 		const s = await shelf()
 		expect([...s.reading, ...s.read, ...s.planned].map((b) => b.title)).toContain('Vanished')
 	})
 
 	test('"Already read" takes the finish date given, and counts its pages', async () => {
-		const err = await thrown(() => addForm({ title: 'T', author: 'A', status: 'read', totalPages: 300, dateRead: '2024-03-03' }))
-		const book = await getBook(ctx.app.db!, (err as { location: string }).location.split('/').pop()!)
-		expect(book?.dateRead).toBe('2024-03-03')
-		expect(book?.pagesRead).toBe(300)
+		const book = await addThrough({ title: 'T', author: 'A', status: 'read', totalPages: 300, dateRead: '2024-03-03' })
+		expect(book.dateRead).toBe('2024-03-03')
+		expect(book.pagesRead).toBe(300)
 		expect((await shelf('?year=2024')).stats.pagesRead).toBe(300)
 	})
 
 	test('a book added as "Currently reading" is started today', async () => {
-		const err = await thrown(() => addForm({ title: 'T', author: 'A', status: 'reading' }))
-		const book = await getBook(ctx.app.db!, (err as { location: string }).location.split('/').pop()!)
-		expect(book?.dateStarted).toBe(new Date().toISOString().slice(0, 10))
+		const book = await addThrough({ title: 'T', author: 'A', status: 'reading' })
+		expect(book.dateStarted).toBe(new Date().toISOString().slice(0, 10))
 	})
 })
 

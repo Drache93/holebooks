@@ -114,6 +114,11 @@ export async function findMissingCovers(
 	return findCovers(db, books, opts)
 }
 
+// Look up a cover for one book with no link to one, true if one was kept.
+export async function findCover(db: DB, book: Book): Promise<boolean> {
+	return (await findCovers(db, [book])).found > 0
+}
+
 // One book at a time, to go easy on Open Library. A book it doesn't know, or a
 // failed search, keeps the initials it shows now.
 async function findCovers(

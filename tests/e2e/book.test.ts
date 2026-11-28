@@ -135,7 +135,9 @@ test.describe('Book detail — notes', () => {
 		await page.getByRole('button', { name: 'Save notes' }).click()
 		await expect(page.getByRole('button', { name: 'Saved ✓' })).toBeVisible()
 		await page.locator('.notes-ta').fill('')
-		await page.getByRole('button', { name: /Save/ }).click()
+		await page.getByRole('button', { name: 'Save notes' }).click()
+		// Reloading before the save lands would read the old notes.
+		await expect(page.getByRole('button', { name: 'Saved ✓' })).toBeVisible()
 		await page.reload()
 		await expect(page.locator('.notes-ta')).toHaveValue('', { timeout: 2000 })
 	})

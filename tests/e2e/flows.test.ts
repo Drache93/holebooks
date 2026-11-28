@@ -17,6 +17,9 @@ test('find a book, read it, finish it, see it counted, and remove it', async ({ 
 	await page.getByLabel('Title *').fill(name)
 	await page.getByText('Currently Reading').click()
 	await page.getByRole('button', { name: 'Add to shelf' }).click()
+	// Still on the form, for the next book; the note opens this one.
+	await expect(page).toHaveURL('/add')
+	await page.locator('.toast').getByRole('link', { name: 'Open' }).click()
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
 
 	// Read some of it.
@@ -61,6 +64,7 @@ test('plan a book, start it, pause it', async ({ page }) => {
 	await page.getByLabel('Author *').fill('Ann Author')
 	await page.getByLabel('Pages').fill('100')
 	await page.getByRole('button', { name: 'Add to shelf' }).click()
+	await page.locator('.toast').getByRole('link', { name: 'Open' }).click()
 	await expect(page.locator('.status-pill')).toHaveText('Want to read')
 
 	await page.getByRole('link', { name: 'Shelf' }).click()
@@ -90,6 +94,7 @@ test('add a book with no art, give it a photo for a cover, see it on the shelf',
 	await page.getByLabel('Title *').fill(name)
 	await page.getByLabel('Author *').fill('Jack Bryan')
 	await page.getByRole('button', { name: 'Add to shelf' }).click()
+	await page.locator('.toast').getByRole('link', { name: 'Open' }).click()
 	await expect(page.locator('.hero .cover-initials')).toBeVisible()
 
 	// The chooser opens from the button; the photo is what comes back.

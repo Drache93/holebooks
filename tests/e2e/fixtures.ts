@@ -67,8 +67,12 @@ export async function addBook(request: APIRequestContext, book: NewBook): Promis
 		headers: { accept: 'text/html' },
 		maxRedirects: 0
 	})
-	expect(res.status(), await res.text()).toBe(303)
-	return res.headers().location.split('/book/')[1]
+	// The form comes back, with a note whose Open link names the new book.
+	const html = await res.text()
+	expect(res.status(), html).toBe(200)
+	const id = html.match(/href="\/book\/([\w-]+)"/)?.[1]
+	expect(id, html).toBeTruthy()
+	return id!
 }
 
 export async function openBook(page: Page, book: NewBook): Promise<string> {
