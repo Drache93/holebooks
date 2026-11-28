@@ -66,19 +66,15 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          ls -la /dev/kvm
       - run: npm ci
       - name: Stable debug key
         run: mkdir -p ~/.android && cp resources/debug.keystore ~/.android/debug.keystore
       - run: HOST=android-x64 scripts/build-android.sh
+      - name: Start the emulator
+        run: mkdir -p out && sh scripts/android-emulator.sh
       - name: Launch
-        uses: ReactiveCircus/android-emulator-runner@e93c997dcab69054e999e3924af3d21c4a736e13 # v2.9.0
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: sh scripts/android-smoke.sh out/holebooks-android-x64/*.apk
+        run: PATH="$ANDROID_HOME/platform-tools:$PATH" sh scripts/android-smoke.sh out/holebooks-android-x64/*.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -87,6 +83,7 @@ jobs:
             out/logcat.txt
             out/logcat-crash.txt
             out/android.png
+            out/emulator.txt
           if-no-files-found: ignore
   macos:
     runs-on: macos-latest
