@@ -24,7 +24,7 @@
     </svg>
     <div class="inside" aria-hidden="true">
         <span class="n" style="font-size:{size / 4}px">{read}</span>
-        <span class="of" style="font-size:{Math.max(11, size / 10)}px">of {goal}</span>
+        <span class="of">of {goal}{size >= 90 ? " books" : ""}</span>
     </div>
 </div>
 
@@ -57,6 +57,7 @@
     }
 
     .of {
+        font-size: 0.78rem;
         font-family: var(--font-serif);
         font-style: italic;
         color: var(--text-3);

@@ -3,21 +3,21 @@ import { test, expect, openBook, title } from './fixtures.ts'
 test.describe('Book detail — navigation', () => {
 	test('navigates from shelf to book page', async ({ page }) => {
 		await page.goto('/shelf')
-		await page.locator('.rc').first().click()
+		await page.locator('.grid .tile').first().click()
 		await expect(page).toHaveURL(/\/book\//)
 		await expect(page.locator('.hero-title')).toBeVisible()
 	})
 
 	test('title in hero matches the card clicked', async ({ page }) => {
 		await page.goto('/shelf')
-		const cardTitle = await page.locator('.rc-title').first().textContent()
-		await page.locator('.rc').first().click()
+		const cardTitle = await page.locator('.grid .tile .ttl').first().textContent()
+		await page.locator('.grid .tile').first().click()
 		await expect(page.locator('.hero-title')).toHaveText(cardTitle!.trim())
 	})
 
 	test('back goes back to where the book was opened from', async ({ page }) => {
 		await page.goto('/shelf')
-		await page.locator('.rc').first().click()
+		await page.locator('.grid .tile').first().click()
 		await page.getByRole('link', { name: 'Back' }).click()
 		await expect(page).toHaveURL('/shelf')
 	})

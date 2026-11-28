@@ -10,12 +10,31 @@
 const { chromium } = require("playwright");
 const out = process.argv[2] || "docs/screens";
 const base = "http://localhost:5174";
+const visible = (p, role, name) =>
+  p.getByRole(role, { name, exact: true }).locator("visible=true").first();
 const SHOTS = [
   ["reading", "/"],
   [
-    "finish",
+    "log",
     "/",
-    (p) => p.getByRole("button", { name: "Finished it" }).first().click(),
+    async (p, tag) => {
+      if (tag === "desktop") {
+        await p.getByLabel("I'm on page").first().fill("212");
+        return;
+      }
+      await visible(p, "button", "Log pages").click();
+      for (const k of ["2", "1", "2"]) await visible(p, "button", k).click();
+    },
+  ],
+  ["finish", "/", (p) => visible(p, "button", "Finished").click()],
+  [
+    "add-sheet",
+    "/",
+    async (p, tag) => {
+      await visible(p, "link", tag === "phone" ? "Add a book" : "+ Add").click();
+      await p.keyboard.type("dune");
+      await p.getByText("Frank Herbert · 604 pages").first().waitFor();
+    },
   ],
   ["shelf", "/shelf"],
   ["year", "/year"],
@@ -58,7 +77,7 @@ const SHOTS = [
             document.documentElement.dataset.window = "mac";
             const d = document.createElement("div");
             d.style.cssText =
-              "position:fixed;top:0;left:0;height:28px;display:flex;gap:8px;align-items:center;padding-left:13px;z-index:9999;pointer-events:none";
+              "position:fixed;top:0;left:0;height:52px;display:flex;gap:8px;align-items:center;padding-left:20px;z-index:9999;pointer-events:none";
             d.innerHTML = ["#FF5F57", "#FEBC2E", "#28C840"]
               .map(
                 (c) =>
@@ -67,7 +86,7 @@ const SHOTS = [
               .join("");
             document.body.append(d);
           });
-        if (open) await open(p);
+        if (open) await open(p, tag);
         await p.waitForTimeout(600);
         if (theme === "light")
           await p.screenshot({ path: `${out}/${name}-${tag}.png` });

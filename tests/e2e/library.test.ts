@@ -22,10 +22,10 @@ async function expectImported(page: Page, message: string | RegExp) {
 }
 
 test.describe('Library — export', () => {
-	test('the shelf links to back up and restore', async ({ page }) => {
+	test('settings link to backing up and restoring', async ({ page }) => {
 		await page.goto('/settings')
-		await page.getByRole('link', { name: /Back up and restore/ }).click()
-		await expect(page).toHaveURL('/library')
+		await page.getByRole('link', { name: 'Download', exact: true }).click()
+		await expect(page).toHaveURL('/library#export-h')
 		await expect(page.getByRole('heading', { name: 'Keep a copy in a folder' })).toBeVisible()
 		await expect(page.getByRole('heading', { name: 'Download a backup' })).toBeVisible()
 		await expect(page.getByRole('heading', { name: 'Import from file' })).toBeVisible()
@@ -39,7 +39,7 @@ test.describe('Library — export', () => {
 		expect(file.version).toBe(1)
 
 		await page.goto('/shelf')
-		const onShelf = await page.locator('.rc-title, .tile-title').allTextContents()
+		const onShelf = await page.locator('.grid .tile .ttl').allTextContents()
 		const titles = file.books.map((b: { title: string }) => b.title)
 		for (const t of onShelf) expect(titles).toContain(t.trim())
 	})
@@ -83,18 +83,20 @@ test.describe('Library — import', () => {
 	test('pasting a file adds its books to the shelf', async ({ page }) => {
 		await importText(page, file)
 		await expectImported(page, 'Imported 1 book')
-		const card = page.locator('.rc').filter({ hasText: title })
-		await expect(card).toBeVisible()
-		await expect(card.locator('.rc-pp')).toContainText('91')
+		await expect(page.locator('.grid .tile').filter({ hasText: title })).toBeVisible()
+		await page.goto('/')
+		const card = page.locator('.card').filter({ hasText: title })
+		await expect(card.locator('.big')).toHaveText('91')
 	})
 
 	test('importing the same book again updates it rather than adding it twice', async ({ page }) => {
 		const again = file.replace('"pagesRead":91', '"pagesRead":120')
 		await importText(page, again)
 		await expectImported(page, 'Updated 1 book')
-		const card = page.locator('.rc').filter({ hasText: title })
-		await expect(card).toHaveCount(1)
-		await expect(card.locator('.rc-pp')).toContainText('120')
+		await expect(page.locator('.grid .tile').filter({ hasText: title })).toHaveCount(1)
+		await page.goto('/')
+		const card = page.locator('.card').filter({ hasText: title })
+		await expect(card.locator('.big')).toHaveText('120')
 	})
 
 	test('a finished book keeps its rating, dates and notes', async ({ page }) => {
@@ -103,8 +105,8 @@ test.describe('Library — import', () => {
 			{ title: t, author: 'Jean-Luc Picard', status: 'read', rating: 5, totalPages: 280, dateStarted: '2026-10-31', dateRead: '2026-10-31', notes: 'Brings together all the stories really nicely' }
 		]))
 		await expectImported(page, 'Imported 1 book')
-		await page.goto('/shelf?year=2026')
-		await page.locator('.tile').filter({ hasText: t }).click()
+		await page.goto('/shelf')
+		await page.locator('.grid .tile').filter({ hasText: t }).click()
 		await expect(page.locator('.status-pill')).toHaveText(/finished/i)
 		await expect(page.getByText('Finished 2026-10-31')).toBeVisible()
 		await expect(page.locator('textarea[name="notes"]')).toHaveValue('Brings together all the stories really nicely')
@@ -123,7 +125,7 @@ test.describe('Library — import', () => {
 		await expect(page.locator('.picker-name')).toHaveText('library.json')
 		await page.locator('.import-btn').click()
 		await expectImported(page, 'Imported 1 book')
-		await expect(page.locator('.tile-title').filter({ hasText: t })).toBeVisible()
+		await expect(page.locator('.grid .tile').filter({ hasText: t })).toBeVisible()
 	})
 
 	test('a bad file says what is wrong and changes nothing', async ({ page, request }) => {
@@ -144,8 +146,8 @@ test.describe('Library — import', () => {
 
 		await importText(page, JSON.stringify([{ title: t, author: 'Nobody', status: 'reading', pagesRead: 1, totalPages: 10 }]), { replace: true })
 		await expectImported(page, 'Imported 1 book')
-		await expect(page.locator('.rc, .tile')).toHaveCount(1)
-		await expect(page.locator('.rc-title')).toHaveText(t)
+		await expect(page.locator('.grid .tile')).toHaveCount(1)
+		await expect(page.locator('.grid .tile .ttl')).toHaveText(t)
 
 		await importText(page, backup, { replace: true })
 		await expectImported(page, `Imported ${count} books`)
@@ -173,7 +175,7 @@ test.describe('Library — import', () => {
 		await importText(page, JSON.stringify([{ title: t, author: 'Frank Herbert' }]))
 		await expectImported(page, 'Imported 1 book')
 		// The shelf shows it as it arrives, without a reload.
-		await expect(page.locator('.tile').filter({ hasText: t }).locator('img')).toBeVisible({ timeout: 10_000 })
+		await expect(page.locator('.grid .tile').filter({ hasText: t }).locator('img')).toBeVisible({ timeout: 10_000 })
 		const file = await (await request.get('/api/library')).json()
 		expect(file.books.find((b: { title: string }) => b.title === t)?.coverUrl).toMatch(/\/b\/id\/42-M\.jpg$/)
 	})

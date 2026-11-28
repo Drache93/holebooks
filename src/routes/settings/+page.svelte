@@ -3,6 +3,8 @@
     import type { PageProps } from "./$types";
     import { setTheme, useTheme, type Theme } from "$lib/theme";
 
+    // Everything that isn't about one book, in one list: the year's goal, the
+    // copy in a folder, linked devices, backups, the theme and covers.
     let { data }: PageProps = $props();
 
     const theme = useTheme();
@@ -12,207 +14,157 @@
         { value: "dark", label: "Dark" },
     ];
 
-    let saved = $state(false);
-    let error = $state("");
+    const folderLine = $derived(
+        data.folder.path
+            ? `${data.folder.path} · ${data.folder.state === "syncing" ? "copying…" : data.folder.error ? "needs a look" : "up to date"}`
+            : "Every book and cover, as files you can see",
+    );
+    const deviceLine = $derived(
+        data.devices.length > 1
+            ? data.devices.map((d) => (d.self ? `This device` : d.name)).join(" and ")
+            : "Only this device",
+    );
+
+    let covers = $state("");
+    let lookingUp = $state(false);
 </script>
 
 <main class="wrap screen settings">
     <h1 class="page-h">Settings</h1>
 
-    <section aria-labelledby="goal-h">
-        <h2 id="goal-h">Reading goal</h2>
-        <form
-            method="POST"
-            action="/year?/goal"
-            class="row"
-            use:enhance={() => {
-                saved = false;
-                error = "";
-                return async ({ result, update }) => {
-                    await update({ reset: false });
-                    if (result.type === "success") saved = true;
-                    else error = "Choose a goal from 1 to 999";
-                };
-            }}
-        >
-            <input type="hidden" name="year" value={data.year} />
-            <label for="goal">Books to read in {data.year}</label>
-            <span class="field">
-                <input id="goal" type="number" name="goal" min="1" max="999" inputmode="numeric" value={data.goal} />
-                <button class="save">Save</button>
-            </span>
-        </form>
-        {#if saved}<p class="note" role="status">Saved. Every linked device sees the new goal.</p>{/if}
-        {#if error}<p class="error" role="alert">{error}</p>{/if}
-    </section>
+    <div class="list">
+        <div class="setrow">
+            <div>Yearly goal<small>Books you want to read in {data.year}</small></div>
+            <form method="POST" action="/year?/goal" class="stepper" use:enhance={() => async ({ update }) => update({ reset: false })}>
+                <input type="hidden" name="year" value={data.year} />
+                <button class="act step" name="goal" value={Math.max(1, data.goal - 1)} aria-label="One fewer book" disabled={data.goal <= 1}>−</button>
+                <b class="big" aria-live="polite" aria-label="Goal: {data.goal} books">{data.goal}</b>
+                <button class="act step" name="goal" value={Math.min(999, data.goal + 1)} aria-label="One more book" disabled={data.goal >= 999}>+</button>
+            </form>
+        </div>
 
-    <section aria-labelledby="look-h">
-        <h2 id="look-h">Appearance</h2>
-        <div class="row">
-            <span id="theme-l">Theme</span>
-            <div class="seg" role="radiogroup" aria-labelledby="theme-l">
+        <a class="setrow" href="/library#folder-h">
+            <div>Keep a copy in a folder<small>{folderLine}</small></div>
+            <span class="it">{data.folder.path ? "On" : "Off"}</span>
+        </a>
+
+        <div class="setrow">
+            <div>Devices<small>{deviceLine}</small></div>
+            <a class="act" href="/devices">Link a device</a>
+        </div>
+
+        <div class="setrow">
+            <div>Download a backup<small>One zip of every book and cover</small></div>
+            <a class="act" href="/library#export-h">Download</a>
+        </div>
+
+        <div class="setrow">
+            <div>Restore from a backup</div>
+            <a class="act" href="/library#import-h">Choose file</a>
+        </div>
+
+        <div class="setrow">
+            <div id="look">Appearance</div>
+            <div class="chips" role="radiogroup" aria-labelledby="look">
                 {#each THEMES as t}
-                    <button
-                        type="button"
-                        role="radio"
-                        aria-checked={theme.value === t.value}
-                        onclick={() => setTheme(theme, t.value)}>{t.label}</button
-                    >
+                    <button type="button" class="act" role="radio" aria-checked={theme.value === t.value} onclick={() => setTheme(theme, t.value)}>{t.label}</button>
                 {/each}
             </div>
         </div>
-    </section>
 
-    <section aria-labelledby="lib-h">
-        <h2 id="lib-h">Your library</h2>
-        <a href="/library" class="row go">
-            <span>
-                <span class="t">Back up and restore</span>
-                <span class="s">Sync to a folder, download a copy, or import from Goodreads</span>
-            </span>
-            <span class="arrow" aria-hidden="true">›</span>
-        </a>
-        <a href="/devices" class="row go">
-            <span>
-                <span class="t">Devices</span>
-                <span class="s">Link a phone or computer to share this library</span>
-            </span>
-            <span class="arrow" aria-hidden="true">›</span>
-        </a>
-    </section>
+        <div class="setrow wide-only">
+            <div>Find missing covers<small>{covers || "Looks up Open Library for books without art"}</small></div>
+            <form
+                method="POST"
+                action="/library?/covers"
+                use:enhance={() => {
+                    lookingUp = true;
+                    return async ({ result }) => {
+                        lookingUp = false;
+                        covers = result.type === "success" ? String((result.data as { covers: string }).covers) : "Open Library couldn't be reached";
+                    };
+                }}
+            >
+                <button class="act" disabled={lookingUp}>{lookingUp ? "Looking…" : "Look up"}</button>
+            </form>
+        </div>
+    </div>
 </main>
 
 <style>
-    .settings {
-        max-width: 640px;
+    .page-h {
+        margin: 0 0 6px;
+        font-size: 1.6rem;
     }
 
-    h2 {
-        margin: 28px 0 8px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        color: var(--text-3);
-    }
-
-    section {
-        display: flex;
-        flex-direction: column;
-    }
-
-    .row {
+    .setrow {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 12px;
-        min-height: 60px;
-        padding: 10px 16px;
-        border: 1px solid var(--border);
-        background: var(--surface);
+        gap: 10px;
+        padding: 13px 0;
+        border-bottom: 1px solid var(--border);
         color: var(--text);
-        text-decoration: none;
     }
 
-    section > .row:first-of-type {
-        border-radius: var(--r-lg) var(--r-lg) 0 0;
+    .setrow small {
+        display: block;
+        color: var(--text-3);
+        font-size: 0.78rem;
     }
 
-    section > .row:last-of-type {
-        border-radius: 0 0 var(--r-lg) var(--r-lg);
+    .it {
+        font-family: var(--font-serif);
+        font-style: italic;
+        color: var(--text-3);
     }
 
-    section > .row:only-of-type {
-        border-radius: var(--r-lg);
-    }
-
-    section > .row + .row {
-        border-top: none;
-    }
-
-    .field {
+    .stepper {
         display: flex;
+        align-items: center;
         gap: 8px;
     }
 
-    .field input {
-        width: 84px;
-        min-height: 44px;
-        padding: 0 10px;
-        border: 1px solid var(--rule);
-        border-radius: var(--r);
-        background: var(--bg);
-        color: var(--text);
-        font: inherit;
+    .step {
+        min-width: 32px;
+        font-size: 1.3rem;
+        text-decoration: none;
     }
 
-    .save {
-        min-height: 44px;
-        padding: 0 16px;
-        border: none;
-        border-radius: var(--r);
-        background: var(--accent);
-        color: var(--on-accent);
-        font: inherit;
-        font-weight: 600;
-        cursor: pointer;
+    .big {
+        min-width: 2ch;
+        font-family: var(--font-serif);
+        font-weight: 500;
+        font-size: 1.2rem;
+        text-align: center;
+        font-variant-numeric: lining-nums tabular-nums;
     }
 
-    .note,
-    .error {
-        margin: 8px 0 0;
-        font-size: 0.85rem;
-        color: var(--text-3);
+    .chips {
+        display: flex;
+        gap: 14px;
     }
 
-    .error {
-        color: var(--danger);
+    .wide-only {
+        display: none;
     }
 
-    .seg {
-        display: inline-flex;
-        padding: 3px;
-        border-radius: var(--r);
-        background: var(--surface-2);
-    }
+    @media (min-width: 720px) {
+        .settings {
+            padding-top: 26px;
+        }
 
-    .seg button {
-        min-height: 38px;
-        padding: 0 14px;
-        border: none;
-        border-radius: var(--r-sm);
-        background: none;
-        color: var(--text-2);
-        font: inherit;
-        font-size: 0.9rem;
-        cursor: pointer;
-    }
+        .page-h {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
 
-    .seg button[aria-checked="true"] {
-        background: var(--surface);
-        color: var(--text);
-        font-weight: 600;
-        box-shadow: var(--shadow-sm);
-    }
+        .list {
+            max-width: 560px;
+        }
 
-    .go {
-        flex-wrap: nowrap;
-    }
-
-    .go .t {
-        display: block;
-        font-weight: 600;
-    }
-
-    .go .s {
-        display: block;
-        font-size: 0.85rem;
-        color: var(--text-3);
-    }
-
-    .arrow {
-        font-size: 1.4rem;
-        color: var(--text-3);
+        .wide-only {
+            display: flex;
+        }
     }
 </style>

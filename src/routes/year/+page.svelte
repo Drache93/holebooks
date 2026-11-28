@@ -1,312 +1,243 @@
 <script lang="ts">
-    import { enhance } from "$app/forms";
     import type { PageProps } from "./$types";
     import BookCover from "$lib/BookCover.svelte";
     import GoalRing from "$lib/GoalRing.svelte";
     import { bookColor } from "$lib/cover";
-    import { paceLabel } from "$lib/pace";
+    import { pace } from "$lib/pace";
     import { byMonth, averageRating } from "$lib/year";
 
-    let { data, form }: PageProps = $props();
+    // The year in books: the ring against the goal, three figures, books by
+    // month and every book finished. The goal itself is set in Settings.
+    let { data }: PageProps = $props();
 
-    const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+    const MONTHS = "JFMAMJJASOND".split("");
     const months = $derived(byMonth(data.read));
     const most = $derived(Math.max(1, ...months));
-    const stars = $derived(averageRating(data.read));
-    const at = $derived(data.years.indexOf(data.year));
-    const prev = $derived(at > 0 ? data.years[at - 1] : null);
-    const next = $derived(at < data.years.length - 1 ? data.years[at + 1] : null);
-    const isNow = $derived(data.year === data.current);
-
-    let editing = $state(false);
+    const avg = $derived(averageRating(data.read));
+    const perBook = $derived(data.stats.read ? Math.round(data.stats.pagesRead / data.stats.read) : 0);
+    const ahead = $derived(pace(data.stats.read, data.stats.goal));
+    const stars = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
+    const day = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    const month = (i: number) => new Date(2000, i, 1).toLocaleDateString("en-GB", { month: "long" });
 </script>
 
 <main class="wrap screen year">
-    <div class="year-h">
-        <h1 class="page-h">{data.year}</h1>
-        <div class="steps">
-            {#if prev}<a href="?year={prev}" class="step" aria-label="Year before, {prev}">‹</a>{/if}
-            {#if next}<a href="?year={next}" class="step" aria-label="Year after, {next}">›</a>{/if}
+    <h1 class="page-h">{data.year}</h1>
+
+    <div class="summary">
+        <span class="ring phone-only"><GoalRing read={data.stats.read} goal={data.stats.goal} size={150} /></span>
+        <span class="ring wide-only"><GoalRing read={data.stats.read} goal={data.stats.goal} size={180} /></span>
+        <div class="side">
+            <dl class="figures">
+                <div><dt>pages</dt><dd class="big">{data.stats.pagesRead.toLocaleString("en-GB")}</dd></div>
+                <div><dt><span class="phone-only">avg stars</span><span class="wide-only">average stars</span></dt><dd class="big">{avg ?? "–"}</dd></div>
+                <div class="phone-only"><dt>pages a book</dt><dd class="big">{perBook.toLocaleString("en-GB")}</dd></div>
+                <div class="wide-only">
+                    <dt>{data.stats.read >= data.stats.goal ? "goal reached" : ahead >= 0 ? "books ahead of pace" : "books behind pace"}</dt>
+                    <dd class="big">{data.stats.read >= data.stats.goal ? "✓" : Math.abs(ahead)}</dd>
+                </div>
+            </dl>
+
+            <div class="hd phone-only"><h2>Books by month</h2></div>
+            <div class="chart">
+                <ol class="months" aria-label="Books finished each month">
+                    {#each months as n, i}
+                        <li class:z={n === 0} style="height:{n ? (n / most) * 60 : 3}px" aria-label="{month(i)}: {n} {n === 1 ? 'book' : 'books'}"></li>
+                    {/each}
+                </ol>
+                <div class="mlab" aria-hidden="true">
+                    {#each MONTHS as m}<span>{m}</span>{/each}
+                </div>
+            </div>
         </div>
     </div>
 
-    <section class="summary">
-        <GoalRing read={data.stats.read} goal={data.stats.goal} size={132} />
-        <div class="facts">
-            <p class="pace">
-                {isNow ? paceLabel(data.stats.read, data.stats.goal) : `${data.stats.read} of ${data.stats.goal} books`}
-            </p>
-            <dl>
-                <div><dt>Pages</dt><dd>{data.stats.pagesRead.toLocaleString()}</dd></div>
-                <div><dt>Average</dt><dd>{stars ? `${stars} ★` : "No stars yet"}</dd></div>
-            </dl>
-            {#if editing}
-                <form
-                    method="POST"
-                    action="?/goal"
-                    class="goal"
-                    use:enhance={() =>
-                        async ({ result, update }) => {
-                            await update({ reset: false });
-                            if (result.type === "success") editing = false;
-                        }}
-                >
-                    <input type="hidden" name="year" value={data.year} />
-                    <label>
-                        Books to read in {data.year}
-                        <input type="number" name="goal" min="1" max="999" inputmode="numeric" value={data.stats.goal} />
-                    </label>
-                    <button class="save">Save</button>
-                    <button type="button" class="link" onclick={() => (editing = false)}>Cancel</button>
-                </form>
-                {#if form?.message}<p class="error" role="alert">{form.message}</p>{/if}
-            {:else}
-                <button type="button" class="link" onclick={() => (editing = true)}>Change goal</button>
-            {/if}
-        </div>
-    </section>
-
-    <section class="months" aria-labelledby="months-h">
-        <h2 id="months-h">By month</h2>
-        <ol class="chart">
-            {#each months as n, i}
-                <li aria-label="{new Date(2000, i, 1).toLocaleDateString(undefined, { month: 'long' })}: {n} {n === 1 ? 'book' : 'books'}">
-                    <span class="n" aria-hidden="true">{n || ""}</span>
-                    <span class="col" style="height:{(n / most) * 100}%" aria-hidden="true"></span>
-                    <span class="m" aria-hidden="true">{MONTHS[i]}</span>
+    <div class="hd"><h2><span class="phone-only">Finished</span><span class="wide-only">Finished this year</span></h2></div>
+    {#if data.read.length === 0}
+        <p class="it">Nothing finished in {data.year} yet.</p>
+    {:else}
+        <ul class="list phone-only">
+            {#each data.read as book (book.id)}
+                {@const c = bookColor(book.id)}
+                <li>
+                    <a href="/book/{book.id}" class="row">
+                        <span class="cover small" style="background:{c.bg}">
+                            <BookCover title={book.title} color={c} small coverUrl={book.coverUrl} coverVersion={book.coverVersion} bookId={book.id} />
+                        </span>
+                        <span class="what">
+                            <span class="ttl">{book.title}</span>
+                            {#if book.rating}<span class="stars" aria-label="{book.rating} stars">{stars(book.rating)}</span>{/if}
+                        </span>
+                        <span class="it date">{day(book.dateRead!)}</span>
+                    </a>
                 </li>
             {/each}
-        </ol>
-    </section>
-
-    <section class="finished" aria-labelledby="fin-h">
-        <h2 id="fin-h">Finished</h2>
-        {#if data.read.length === 0}
-            <p class="it">Nothing finished in {data.year} yet.</p>
-        {:else}
-            <ul>
-                {#each data.read as book (book.id)}
-                    {@const c = bookColor(book.id)}
-                    <li>
-                        <a href="/book/{book.id}" class="row">
-                            <span class="mini" style="background:{c.bg}">
-                                <BookCover title={book.title} color={c} small coverUrl={book.coverUrl} coverVersion={book.coverVersion} bookId={book.id} />
-                            </span>
-                            <span class="what">
-                                <span class="t">{book.title}</span>
-                                <span class="a">{book.author}</span>
-                            </span>
-                            <span class="when">
-                                {#if book.rating}<span class="stars" aria-label="{book.rating} stars">{"★".repeat(book.rating)}</span>{/if}
-                                <span class="d">{new Date(book.dateRead!).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
-                            </span>
-                        </a>
-                    </li>
-                {/each}
-            </ul>
-        {/if}
-    </section>
+        </ul>
+        <ul class="shelfrow wide-only">
+            {#each data.read as book (book.id)}
+                {@const c = bookColor(book.id)}
+                <li>
+                    <a href="/book/{book.id}" aria-label="{book.title}, finished {day(book.dateRead!)}">
+                        <span class="cover big-cover" style="background:{c.bg}">
+                            <BookCover title={book.title} color={c} coverUrl={book.coverUrl} coverVersion={book.coverVersion} bookId={book.id} />
+                        </span>
+                        {#if book.rating}<span class="stars" aria-hidden="true">{stars(book.rating)}</span>{/if}
+                        <span class="it date" aria-hidden="true">{day(book.dateRead!)}</span>
+                    </a>
+                </li>
+            {/each}
+        </ul>
+    {/if}
 </main>
 
 <style>
-    .year {
-        max-width: 760px;
+    .wide-only {
+        display: none !important;
     }
 
-    .year-h {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
+    @media (min-width: 720px) {
+        .wide-only {
+            display: revert !important;
+        }
+
+        .phone-only {
+            display: none !important;
+        }
     }
 
-    .steps {
-        display: flex;
-        gap: 6px;
-    }
-
-    .step {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 40px;
-        height: 40px;
-        border: 1px solid var(--rule);
-        border-radius: 50%;
-        color: var(--text-2);
-        font-size: 1.3rem;
-        text-decoration: none;
+    .page-h {
+        margin: 0;
+        font-size: 1.6rem;
     }
 
     .summary {
         display: flex;
-        align-items: center;
-        gap: 24px;
-        margin-top: 18px;
-        padding: 22px;
-        border: 1px solid var(--border);
-        border-radius: var(--r-xl);
-        background: var(--surface);
+        flex-direction: column;
     }
 
-    .facts {
-        flex: 1;
-        min-width: 0;
-    }
-
-    .pace {
-        margin: 0 0 10px;
-        font-family: var(--font-serif);
-        font-size: 1.2rem;
-        font-weight: 500;
-    }
-
-    dl {
+    .ring {
         display: flex;
-        gap: 28px;
+        justify-content: center;
+        margin: 16px 0;
+    }
+
+    .figures {
+        display: flex;
+        justify-content: space-around;
         margin: 0 0 10px;
+        text-align: center;
+    }
+
+    .figures div {
+        display: flex;
+        flex-direction: column-reverse;
     }
 
     dt {
-        font-size: 0.8rem;
+        font-family: var(--font-serif);
+        font-style: italic;
         color: var(--text-3);
+        font-size: 0.8rem;
     }
 
     dd {
         margin: 0;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
     }
 
-    .link {
-        padding: 0;
-        min-height: 32px;
-        border: none;
-        background: none;
-        color: var(--accent);
-        font: inherit;
-        font-size: 0.9rem;
-        font-weight: 600;
-        cursor: pointer;
-    }
-
-    .goal {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        gap: 10px;
-    }
-
-    .goal label {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        font-size: 0.85rem;
-        color: var(--text-2);
-    }
-
-    .goal input {
-        width: 96px;
-        min-height: 44px;
-        padding: 0 10px;
-        border: 1px solid var(--rule);
-        border-radius: var(--r);
-        background: var(--bg);
-        color: var(--text);
-        font: inherit;
-    }
-
-    .save {
-        min-height: 44px;
-        padding: 0 16px;
-        border: none;
-        border-radius: var(--r);
-        background: var(--accent);
-        color: var(--on-accent);
-        font: inherit;
-        font-weight: 600;
-        cursor: pointer;
-    }
-
-    .error {
-        color: var(--danger);
-        font-size: 0.9rem;
-    }
-
-    h2 {
-        margin: 32px 0 12px;
+    .big {
         font-family: var(--font-serif);
         font-weight: 500;
-        font-size: 1.2rem;
+        font-size: 1.4rem;
+        line-height: 1;
+        font-variant-numeric: lining-nums tabular-nums;
     }
 
-    .chart {
+    .hd {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin: 18px 0 10px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .hd h2 {
+        margin: 0;
+        font-family: var(--font-serif);
+        font-weight: 500;
+        font-size: 1.15rem;
+    }
+
+    .months {
         display: grid;
         grid-template-columns: repeat(12, 1fr);
-        gap: 6px;
-        height: 140px;
+        gap: 4px;
+        align-items: end;
+        height: 70px;
         margin: 0;
         padding: 0;
         list-style: none;
     }
 
-    .chart li {
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-end;
-        align-items: center;
-        gap: 4px;
-        min-width: 0;
-    }
-
-    .col {
-        width: 100%;
-        max-width: 28px;
-        min-height: 2px;
-        border-radius: 4px 4px 0 0;
+    .months li {
+        border-radius: 2px 2px 0 0;
         background: var(--accent);
+        opacity: 0.85;
     }
 
-    .n {
-        font-size: 0.75rem;
-        color: var(--text-2);
-        font-variant-numeric: tabular-nums;
+    .months li.z {
+        background: var(--border);
+        opacity: 1;
     }
 
-    .m {
-        font-size: 0.75rem;
+    .mlab {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 4px;
+        margin-top: 4px;
+        font-size: 0.62rem;
+        color: var(--text-3);
+        text-align: center;
+    }
+
+    .it {
+        font-family: var(--font-serif);
+        font-style: italic;
         color: var(--text-3);
     }
 
-    .finished ul {
+    .list {
         margin: 0;
         padding: 0;
         list-style: none;
-        border-top: 1px solid var(--border);
-    }
-
-    .finished li {
-        border-bottom: 1px solid var(--border);
     }
 
     .row {
         display: flex;
         align-items: center;
-        gap: 14px;
-        padding: 10px 0;
+        gap: 12px;
+        padding: 8px 0;
         color: var(--text);
-        text-decoration: none;
     }
 
-    .mini {
+    .cover {
         position: relative;
         flex: none;
-        width: 36px;
-        height: 54px;
-        border-radius: 2px 3px 3px 2px;
+        border-radius: 2px 4px 4px 2px;
         overflow: hidden;
         display: flex;
         align-items: center;
         justify-content: center;
+        box-shadow: var(--shadow-book);
+    }
+
+    .cover.small {
+        width: 30px;
+        height: 45px;
+    }
+
+    .cover.small :global(.cover-initials) {
+        font-size: 0.8rem;
     }
 
     .what {
@@ -316,37 +247,85 @@
         flex-direction: column;
     }
 
-    .t {
-        font-weight: 600;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .a {
-        font-size: 0.85rem;
-        color: var(--text-3);
-    }
-
-    .when {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        font-size: 0.8rem;
-        color: var(--text-3);
+    .ttl {
+        font-family: var(--font-serif);
+        font-weight: 500;
+        font-size: 0.9rem;
+        line-height: 1.2;
     }
 
     .stars {
         color: var(--accent);
-        letter-spacing: 1px;
+        letter-spacing: 0.06em;
+        font-size: 0.75rem;
     }
 
-    @media (max-width: 719px) {
+    .date {
+        font-size: 0.8rem;
+    }
+
+    @media (min-width: 720px) {
+        .year {
+            padding-top: 26px;
+        }
+
+        .page-h {
+            font-size: 2rem;
+        }
+
         .summary {
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            gap: 36px;
+            align-items: center;
+            margin-top: 18px;
+        }
+
+        .ring {
+            margin: 0;
+        }
+
+        .figures {
+            justify-content: flex-start;
+            gap: 36px;
+            margin-bottom: 18px;
+            text-align: left;
+        }
+
+        .figures .big {
+            font-size: 2rem;
+        }
+
+        dt {
+            font-size: 1rem;
+        }
+
+        .shelfrow {
+            display: flex !important;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .shelfrow li {
+            width: 90px;
+        }
+
+        .shelfrow a {
+            display: flex;
             flex-direction: column;
-            align-items: flex-start;
-            gap: 16px;
-            padding: 18px;
+            color: var(--text);
+        }
+
+        .big-cover {
+            width: 90px;
+            height: 135px;
+        }
+
+        .shelfrow .stars {
+            margin-top: 6px;
         }
     }
 </style>

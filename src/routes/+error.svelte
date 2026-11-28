@@ -48,10 +48,11 @@
 	.home {
 		display: inline-block;
 		padding: 11px 22px;
-		border-radius: 99px;
-		background: var(--text);
-		color: var(--bg);
-		font-weight: 600;
+		border-radius: 4px;
+		background: var(--accent);
+		color: var(--on-accent);
+		font-family: var(--font-serif);
+		font-weight: 500;
 		text-decoration: none;
 	}
 </style>

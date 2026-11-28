@@ -6,7 +6,10 @@
     import "../app.css";
     import { provideTheme, type ThemeState } from "$lib/theme";
     import { followBack } from "$lib/back";
+    import { followTitlebar } from "$lib/titlebar";
     import Nav from "$lib/Nav.svelte";
+    import AddSheet from "$lib/AddSheet.svelte";
+    import Toast from "$lib/Toast.svelte";
     import { page } from "$app/state";
 
     let { data, children } = $props();
@@ -15,14 +18,21 @@
     const theme: ThemeState = $state({ value: data.theme });
     provideTheme(theme);
     followBack();
+    followTitlebar();
 
     // The sections share one bar; a book, the add form and the library pages
     // keep their own, with a way back.
     const SECTIONS = ["/", "/shelf", "/year", "/settings"];
     const sectioned = $derived(SECTIONS.includes(page.url.pathname));
+    // An empty library opens on a welcome, with no tab bar on a phone.
+    const firstRun = $derived(page.url.pathname === "/" && data.counts.shelf === 0);
 
-    const LIGHT = "#F7F8FA";
-    const DARK = "#0F1217";
+    // + Add, on the bar or the round button, opens the add sheet anywhere.
+    let adding = $state(false);
+    let added = $state<{ message: string; href: string } | null>(null);
+
+    const LIGHT = "#FAF8FB";
+    const DARK = "#131016";
 </script>
 
 <svelte:head>
@@ -38,9 +48,18 @@
     <title>Holebooks</title>
 </svelte:head>
 
-<div class="app" class:sectioned>
-    {#if sectioned}<Nav />{/if}
+<div class="app" class:sectioned class:first-run={firstRun}>
+    {#if sectioned}<Nav counts={data.counts} {firstRun} onadd={() => (adding = true)} />{/if}
     {@render children()}
+
+    {#if adding}
+        <AddSheet onclose={() => (adding = false)} onadded={(message, href) => (added = { message, href })} />
+    {/if}
+    {#if added}
+        {#key added}
+            <Toast message={added.message} action={{ label: "Open", href: added.href }} ondone={() => (added = null)} />
+        {/key}
+    {/if}
 </div>
 
 <style>
@@ -54,6 +73,11 @@
             padding-bottom: calc(72px + env(safe-area-inset-bottom));
             /* Notes at the foot of the screen sit above the tab bar. */
             --above-tabbar: 64px;
+        }
+
+        .first-run {
+            padding-bottom: 0;
+            --above-tabbar: 0px;
         }
     }
 </style>

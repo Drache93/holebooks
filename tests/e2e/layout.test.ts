@@ -89,27 +89,42 @@ test('a very long title and author still fit on a phone', async ({ page }) => {
 	await page.request.post(`${path}?/delete`, { multipart: {}, headers: { accept: 'text/html' } })
 })
 
-// The Mac app has no title bar: the traffic lights float over the top 28px of
-// the page, and a clear strip there drags the window, so a click there never
-// reaches the page. Nothing to click or type in may sit under it.
+// The Mac app has no title bar: the page's top bar is the window's, 52px
+// tall, with the traffic lights in its first 88px. Clear native strips over
+// the web view drag the window where the page says its bar has nothing to
+// click (POST /__titlebar), so those strips must miss every control, and
+// nothing to click may sit under the lights.
 test.describe('Mac window', () => {
 	test.use({ viewport: { width: 1280, height: 900 } })
 
 	for (const screen of SCREENS) {
-		test(`${screen.name}: nothing to click under the title bar`, async ({ page }) => {
+		test(`${screen.name}: the title bar drags only where there's nothing to click`, async ({ page }) => {
+			await page.addInitScript(() => {
+				new MutationObserver(() => {
+					if (document.documentElement) document.documentElement.dataset.window = 'mac'
+				}).observe(document, { childList: true, subtree: true })
+			})
+			let spans: [number, number][] = []
+			await page.route('**/__titlebar', async (route) => {
+				spans = JSON.parse(route.request().postData() ?? '[]')
+				await route.fulfill({ status: 204 })
+			})
 			await page.goto(screen.path)
-			await page.evaluate(() => (document.documentElement.dataset.window = 'mac'))
 			await screen.open?.(page)
-			await page.waitForTimeout(300)
-			const under = await page.evaluate(() =>
+			await page.evaluate(() => document.fonts.ready)
+			await page.evaluate(() => dispatchEvent(new Event('resize')))
+			await page.waitForTimeout(400)
+
+			const controls = await page.evaluate(() =>
 				[...document.querySelectorAll('a, button, input, select, textarea, label, [tabindex]')]
-					.filter((el) => {
-						const r = el.getBoundingClientRect()
-						return r.width > 0 && r.height > 0 && r.top < 28 && r.bottom > 0
-					})
-					.map((el) => `<${el.tagName.toLowerCase()}> "${(el.textContent ?? '').trim().slice(0, 30)}"`)
+					.map((el) => ({ el, r: el.getBoundingClientRect() }))
+					.filter(({ r }) => r.width > 0 && r.height > 0 && r.top < 52 && r.bottom > 0)
+					.map(({ el, r }) => ({ name: `<${el.tagName.toLowerCase()}> "${(el.textContent ?? '').trim().slice(0, 30)}"`, left: r.left, right: r.right }))
 			)
-			expect(under).toEqual([])
+			expect(controls.filter((c) => c.left < 88).map((c) => c.name)).toEqual([])
+			expect(spans.length).toBeGreaterThan(0)
+			const covered = controls.filter((c) => spans.some(([x, w]) => x < c.right && x + w > c.left))
+			expect(covered.map((c) => c.name)).toEqual([])
 		})
 	}
 })

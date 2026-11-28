@@ -61,7 +61,7 @@
 				<form method="POST" action="?/rename" use:enhance={working('rename')} class="row">
 					<label class="sr-only" for="self-name">Name</label>
 					<input id="self-name" name="name" class="text-input" value={self?.name === 'Unnamed device' ? '' : self?.name} placeholder="e.g. Phone" maxlength="40" />
-					<button class="btn" disabled={busy !== null}>Save</button>
+					<button class="act main" disabled={busy !== null}>Save</button>
 				</form>
 			</section>
 
@@ -159,7 +159,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: max(12px, var(--inset-top)) 20px 12px;
+		/* As tall as the Mac's title bar, clear of its traffic lights. */
+		min-height: calc(var(--bar) + env(safe-area-inset-top));
+		padding: env(safe-area-inset-top) 20px 0 max(20px, var(--lights));
 		background: var(--bg);
 		border-bottom: 1px solid var(--border);
 		position: sticky;
@@ -269,14 +271,18 @@
 	}
 
 	.btn {
-		padding: 10px 18px;
-		border: none;
-		border-radius: 99px;
-		background: var(--text);
-		color: var(--bg);
-		font-weight: 600;
-		font-size: 0.875rem;
-		cursor: pointer;
+	    min-height: 46px;
+	    padding: 0 22px;
+	    border: none;
+	    border-radius: 4px;
+	    background: var(--accent);
+	    color: var(--on-accent);
+	    font-family: var(--font-serif);
+	    font-style: normal;
+	    font-weight: 500;
+	    font-size: 1rem;
+	    text-decoration: none;
+	    cursor: pointer;
 	}
 
 	.btn:disabled {
@@ -301,9 +307,21 @@
 	}
 
 	.btn-quiet {
-		background: transparent;
-		color: var(--text-2);
-		border: 1px solid var(--rule);
+	    font-family: var(--font-serif);
+	    font-style: italic;
+	    font-weight: 400;
+	    font-size: 1rem;
+	    color: var(--text-2);
+	    background: none;
+	    border: none;
+	    border-radius: 0;
+	    padding: 0 2px;
+	    min-height: 40px;
+	    text-decoration: underline;
+	    text-decoration-color: var(--rule);
+	    text-decoration-thickness: 1px;
+	    text-underline-offset: 5px;
+	    cursor: pointer;
 	}
 
 	.devices {

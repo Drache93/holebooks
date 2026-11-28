@@ -568,7 +568,7 @@
                         class="notes-ta"
                         bind:value={notesInput}
                     ></textarea>
-                    <button class="btn-primary"
+                    <button class="btn-primary btn-sm save-notes"
                         >{noteSaved ? "Saved ✓" : "Save notes"}</button
                     >
                 </form>
@@ -740,7 +740,9 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: max(12px, var(--inset-top)) var(--page-pad) 12px;
+        /* As tall as the Mac's title bar, clear of its traffic lights. */
+        min-height: calc(var(--bar) + env(safe-area-inset-top));
+        padding: env(safe-area-inset-top) var(--page-pad) 0 max(var(--page-pad), var(--lights));
         background: var(--bg);
         border-bottom: 1px solid var(--border);
         position: sticky;
@@ -853,31 +855,29 @@
         }
     }
 
-    /* A quiet outlined button under the cover. */
+    /* A quiet text action under the cover. */
     .cover-change {
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 5px;
         min-height: 32px;
-        padding: 6px 12px;
-        border: 1px solid var(--rule);
-        border-radius: 99px;
-        background: var(--surface);
+        padding: 6px 2px;
+        border: none;
+        background: none;
         color: var(--text-2);
-        font-family: inherit;
-        font-size: 0.75rem;
-        font-weight: 600;
+        font-family: var(--font-serif);
+        font-style: italic;
+        text-decoration: underline;
+        text-decoration-color: var(--rule);
+        text-underline-offset: 4px;
+        font-size: 0.85rem;
         white-space: nowrap;
         cursor: pointer;
-        transition:
-        background 0.15s,
-        border-color 0.15s;
     }
     .cover-change:hover {
-        background: var(--accent-light);
-        border-color: var(--accent-border);
         color: var(--accent);
+        text-decoration-color: var(--accent);
     }
     .cover-change:focus-visible,
     .cover-change:has(:focus-visible) {
@@ -1147,36 +1147,37 @@
 
     .quick-add-row {
         display: flex;
-        gap: 6px;
+        gap: 14px;
         margin-bottom: 16px;
     }
 
     .qa-btn {
-        flex: 1;
-        padding: 10px 4px;
-        background: transparent;
-        border: 1px solid var(--rule);
-        border-radius: 99px;
-        font-size: 0.85rem;
-        font-weight: 600;
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-weight: 400;
+        font-size: 1rem;
         color: var(--text-2);
+        background: none;
+        border: none;
+        border-radius: 0;
+        padding: 0 2px;
+        min-height: 40px;
+        text-decoration: underline;
+        text-decoration-color: var(--rule);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 5px;
         cursor: pointer;
-        font-variant-numeric: tabular-nums;
-        transition:
-        background 0.12s,
-        border-color 0.12s,
-        color 0.12s,
-        transform 0.1s;
+        flex: 1;
+        font-variant-numeric: lining-nums tabular-nums;
     }
 
     .qa-btn:not([disabled]):hover {
-        background: var(--accent-light);
-        border-color: var(--accent-border);
         color: var(--accent);
+        text-decoration-color: var(--accent);
     }
 
     .qa-btn:not([disabled]):active {
-        transform: scale(0.95);
+        color: var(--accent);
     }
 
     .qa-btn[disabled] {
@@ -1291,9 +1292,13 @@
         background: none;
         border: none;
         padding: 0;
-        font-size: 0.8rem;
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-size: 0.9rem;
         color: var(--accent);
         text-decoration: underline;
+        text-decoration-color: var(--accent-border);
+        text-underline-offset: 4px;
         cursor: pointer;
     }
 
@@ -1314,89 +1319,119 @@
     /* ── Buttons ── */
     .btn-primary {
         width: 100%;
-        padding: 11px 16px;
+        min-height: 46px;
+        padding: 0 22px;
+        border: none;
+        border-radius: 4px;
         background: var(--accent);
         color: var(--on-accent);
-        border: none;
-        border-radius: 99px;
-        font-size: 0.9rem;
-        font-weight: 600;
-        transition:
-            opacity 0.15s,
-            transform 0.1s;
+        font-family: var(--font-serif);
+        font-style: normal;
+        font-weight: 500;
+        font-size: 1rem;
+        text-decoration: none;
         cursor: pointer;
     }
 
     .btn-primary:hover {
-        opacity: 0.9;
+        background: var(--accent-2);
     }
     .btn-primary:active {
-        transform: scale(0.99);
+        background: var(--accent-2);
     }
 
     .btn-primary.btn-sm {
         width: auto;
-        padding: 8px 14px;
-        font-size: 0.82rem;
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-weight: 400;
+        font-size: 1rem;
+        color: var(--text-2);
+        background: none;
+        border: none;
+        border-radius: 0;
+        padding: 0 2px;
+        min-height: 40px;
+        text-decoration: underline;
+        text-decoration-color: var(--rule);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 5px;
+        cursor: pointer;
+        color: var(--accent);
+        font-weight: 500;
+        text-decoration-color: var(--accent);
+        text-decoration-thickness: 1.5px;
     }
 
     .btn-green {
         width: 100%;
-        padding: 11px 16px;
-        background: var(--text);
-        color: var(--bg);
+        min-height: 46px;
+        padding: 0 22px;
         border: none;
-        border-radius: 99px;
-        font-size: 0.9rem;
-        font-weight: 600;
-        transition: opacity 0.15s;
+        border-radius: 4px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font-family: var(--font-serif);
+        font-style: normal;
+        font-weight: 500;
+        font-size: 1rem;
+        text-decoration: none;
         cursor: pointer;
     }
 
     .btn-green:hover {
-        opacity: 0.9;
+        background: var(--accent-2);
     }
 
     .btn-ghost {
         width: 100%;
-        padding: 10px 16px;
-        background: transparent;
-        border: 1px solid var(--rule);
-        border-radius: 99px;
-        font-size: 0.875rem;
-        font-weight: 600;
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-weight: 400;
+        font-size: 1rem;
         color: var(--text-2);
-        transition:
-        background 0.15s,
-        border-color 0.15s;
+        background: none;
+        border: none;
+        border-radius: 0;
+        padding: 0 2px;
+        min-height: 40px;
+        text-decoration: underline;
+        text-decoration-color: var(--rule);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 5px;
         cursor: pointer;
     }
 
     .btn-ghost:hover {
-        background: var(--surface-2);
-        border-color: var(--text-4);
+        text-decoration-color: currentColor;
     }
 
     .btn-ghost.btn-sm {
         width: auto;
-        padding: 7px 14px;
-        font-size: 0.8rem;
     }
 
     .btn-danger {
-        padding: 7px 14px;
-        background: var(--danger);
-        color: var(--on-accent);
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-weight: 400;
+        font-size: 1rem;
+        color: var(--text-2);
+        background: none;
         border: none;
-        border-radius: 99px;
-        font-size: 0.8rem;
-        font-weight: 700;
-        transition: opacity 0.15s;
+        border-radius: 0;
+        padding: 0 2px;
+        min-height: 40px;
+        text-decoration: underline;
+        text-decoration-color: var(--rule);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 5px;
         cursor: pointer;
+        color: var(--danger);
+        text-decoration-color: var(--danger-border);
     }
 
     .btn-danger:hover {
-        opacity: 0.9;
+        text-decoration-color: currentColor;
     }
 
     /* ── Notes ── */
@@ -1488,9 +1523,13 @@
     .del-trigger {
         background: none;
         border: none;
-        font-size: 0.8rem;
-        color: var(--text-4);
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-size: 0.9rem;
+        color: var(--text-3);
         text-decoration: underline;
+        text-decoration-color: var(--rule);
+        text-underline-offset: 4px;
         cursor: pointer;
         padding: 4px;
         transition: color 0.15s;

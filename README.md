@@ -8,32 +8,45 @@ Built with [SvelteKit](https://svelte.dev/docs/kit) on the [Bare](https://github
 
 ## Guide
 
-Holebooks has four sections. On a computer they're in the bar along the top, with **Add a book** and Settings on the right; on the Mac the window's title bar is hidden and the traffic lights sit above it. On a phone they're in the tab bar along the bottom, with **+** in the middle to add a book.
+Holebooks has four sections. On a computer they're named across the top bar, each with what it holds (books reading, books on the shelf, books read against the goal), with search, **+ Add** and Settings on the right. On the Mac the window has no title bar of its own: the traffic lights sit at the left of that bar, and the bar's empty stretches drag the window. On a phone the sections are in the tab bar along the bottom, with **Add** in the middle.
+
+Buttons are words: an action is written in italic with a fine underline, and the one that matters most is in plum. Each sheet has one solid plum button, for the step that finishes it.
 
 ### Reading
 
-The first screen. Each book you're reading has a card with how far you've got.
+The first screen: today's date, and a card for each book you're reading with the page you're on and how far through you are.
 
-- **Log a page:** type the page you're on, or tap **+10** or **+25**, then **Save**. The percentage follows as you type.
-- **Up next:** the books you want to read, longest waiting first. **Start** moves one into Reading.
-- **This year:** a ring of books finished against your goal, whether you're ahead of or behind an even pace, and pages read. Tap it for the Year.
-- With nothing on the shelf yet, Reading offers to add your first book or restore a backup.
+- **Up next:** the books you want to read, longest waiting first. Tap one to open it.
+- **This year:** books finished against your goal, whether you're ahead of or behind an even pace, and pages read. Tap it for the Year.
+- With nothing on the shelf yet, Reading asks what you're reading right now and searches for it, or offers to link this device to another or restore a backup.
+
+### Logging pages
+
+On a phone, **Log pages** on a card opens a sheet: type the page you're on with the number pad, or tap **+5**, **+10** or **+25**, and it shows how many pages that is today. **Save page N** keeps it, and **Finished it** goes straight to finishing the book. On a computer, type the page into the card and **Save**.
+
+<img src="docs/screens/log-desktop.png" alt="Typing a page into a card, on a Mac" width="68%"> <img src="docs/screens/log-phone.png" alt="The page logger with its number pad, on a phone" width="28%">
 
 ### Finishing a book
 
-**Finished it** on a card opens a sheet: give it stars, write a line to remember it by (kept with the book's notes), and **Mark as finished**. It's dated today; **Not today?** picks another day. It rises from the bottom on a phone and sits in the middle on a computer.
+**Finished** on a card opens a sheet: give it stars, write one line to remember it by (kept with the book's notes), and **Add to** the year. It says which book of your goal it is; **not today?** picks another day. It rises from the bottom on a phone and sits in the middle on a computer.
 
 <img src="docs/screens/finish-desktop.png" alt="The finish sheet, on a Mac" width="68%"> <img src="docs/screens/finish-phone.png" alt="The finish sheet, on a phone" width="28%">
 
+### Adding a book
+
+**+ Add** (or **Add** in a phone's tab bar) opens a sheet from any section. Search Open Library by title, author or ISBN: one tap on a result adds it to To read. A long press, or **⋯**, asks whether it goes on To read, Reading or Read instead. **Type it in** opens the full form.
+
+<img src="docs/screens/add-sheet-desktop.png" alt="Adding a book from the sheet, on a Mac" width="68%"> <img src="docs/screens/add-sheet-phone.png" alt="Adding a book from the sheet, on a phone" width="28%">
+
 ### Shelf
 
-Everything in one place: what you're reading, what you read in a year (the arrows step through years), and what you want to read. Search finds books by title or author. Tap any book to open it.
+Every book, with a search across titles and authors, and **All**, **Reading**, **To read** and **Read** to show one list. On a computer it's one grid of covers. On a phone, All shows the year's reads with their stars (the years either side are a tap away) and then what's to read. Tap any book to open it.
 
 <img src="docs/screens/shelf-desktop.png" alt="The shelf, on a Mac" width="68%"> <img src="docs/screens/shelf-phone.png" alt="The shelf, on a phone" width="28%">
 
 ### Year
 
-Your goal and how it's going: the ring, your pace, pages read and your average stars, a chart of books finished each month, and every book finished, newest first, with its stars and date. **Change goal** sets how many books you mean to read; the arrows step back through earlier years.
+The year in books: the ring against your goal, pages read, average stars, and how far ahead of or behind pace you are (pages a book on a phone), a chart of books finished each month, and every book finished, with its stars and date. The goal itself is set in Settings.
 
 <img src="docs/screens/year-desktop.png" alt="The year, on a Mac" width="68%"> <img src="docs/screens/year-phone.png" alt="The year, on a phone" width="28%">
 
@@ -43,15 +56,15 @@ Everything about one book: its cover (tap **Add cover** for a photo, or the came
 
 <img src="docs/screens/book-desktop.png" alt="A book being read, on a Mac" width="68%"> <img src="docs/screens/book-phone.png" alt="A book being read, on a phone" width="28%">
 
-### Add a book
+### Typing a book in
 
-Search Open Library by title, author or ISBN and pick a result to fill in the details and cover, or type them yourself. Choose **Want to Read**, **Currently Reading** or **Already Read** (which asks when you finished). The form stays open for the next book, and a note at the bottom opens the one just added.
+The full form, from **Type it in**: search Open Library by title, author or ISBN and pick a result to fill in the details and cover, or type them yourself. Choose **Want to Read**, **Currently Reading** or **Already Read** (which asks when you finished). The form stays open for the next book, and a note at the bottom opens the one just added.
 
-<img src="docs/screens/add-desktop.png" alt="Adding a book, with search results, on a Mac" width="68%"> <img src="docs/screens/add-phone.png" alt="Adding a book, with search results, on a phone" width="28%">
+<img src="docs/screens/add-desktop.png" alt="Typing a book in, with search results, on a Mac" width="68%"> <img src="docs/screens/add-phone.png" alt="Typing a book in, with search results, on a phone" width="28%">
 
 ### Settings
 
-Your yearly reading goal, the theme (System, Light or Dark), and the way to your library's backups and linked devices.
+One list: the yearly goal (**−** and **+**), keeping a copy in a folder, linked devices, downloading or restoring a backup, and the look (System, Light or Dark). On a computer, **Look up** finds covers for books without one.
 
 <img src="docs/screens/settings-desktop.png" alt="Settings, on a Mac" width="68%"> <img src="docs/screens/settings-phone.png" alt="Settings, on a phone" width="28%">
 
@@ -72,7 +85,7 @@ One library across your phone and computer. On the device that has your books, *
 
 ### Light and dark
 
-Holebooks follows your system's light or dark mode, or keeps the one you pick in Settings.
+Holebooks is plum on violet-white, or plum on near-black in the dark. It follows your system's light or dark mode, or keeps the one you pick in Settings.
 
 <img src="docs/screens/reading-desktop-dark.png" alt="Reading in dark mode, on a Mac" width="68%"> <img src="docs/screens/reading-phone-dark.png" alt="Reading in dark mode, on a phone" width="28%">
 

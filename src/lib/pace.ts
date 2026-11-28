@@ -11,5 +11,5 @@ export function paceLabel(read: number, goal: number, now = new Date()): string 
 	if (read >= goal) return 'Goal reached'
 	const d = pace(read, goal, now)
 	if (d === 0) return 'On pace'
-	return `${Math.abs(d)} ${Math.abs(d) === 1 ? 'book' : 'books'} ${d > 0 ? 'ahead of' : 'behind'} pace`
+	return `${Math.abs(d)} ${d > 0 ? 'ahead of' : 'behind'} pace`
 }

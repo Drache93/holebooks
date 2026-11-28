@@ -29,6 +29,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		reading: books.filter((b) => b.status === 'reading'),
 		read: readThisYear,
 		planned: books.filter((b) => b.status === 'planned'),
+		// Every finished book, newest first, for the Read filter.
+		allRead: books
+			.filter((b) => b.status === 'read')
+			.sort((a, b) => (b.dateRead ?? '').localeCompare(a.dateRead ?? '')),
 		stats,
 		year: yearParam,
 		years: yearsWithReads,

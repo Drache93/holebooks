@@ -6,7 +6,7 @@ test.describe('Theme', () => {
 		await page.goto('/')
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'system')
 		const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-		expect(bg).toBe('rgb(15, 18, 23)')
+		expect(bg).toBe('rgb(19, 16, 22)')
 	})
 
 	test('Settings picks system, light or dark, and the choice survives a reload', async ({ page }) => {
@@ -23,6 +23,6 @@ test.describe('Theme', () => {
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 		await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()
 		const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-		expect(bg).toBe('rgb(15, 18, 23)')
+		expect(bg).toBe('rgb(19, 16, 22)')
 	})
 })

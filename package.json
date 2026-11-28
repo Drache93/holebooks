@@ -67,6 +67,7 @@
   "dependencies": {
     "@fontsource-variable/lora": "^5.3.0",
     "@fontsource-variable/outfit": "^5.3.0",
+    "bare-app-kit": "^0.3.6",
     "bare-crypto": "^1.16.1",
     "bare-fetch": "^3.5.0",
     "bare-http1": "^4.6.3",

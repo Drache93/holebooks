@@ -3,6 +3,7 @@ import { isActionFailure } from '@sveltejs/kit'
 import { load, actions } from '../../src/routes/year/+page.server.ts'
 import { load as settings } from '../../src/routes/settings/+page.server.ts'
 import { load as home } from '../../src/routes/+page.server.ts'
+import { load as layout } from '../../src/routes/+layout.server.ts'
 import { createBook, updateBook } from '../../src/lib/server/books.ts'
 import { getGoal, setGoal, DEFAULT_GOAL } from '../../src/lib/server/goals.ts'
 import { pace, paceLabel } from '../../src/lib/pace.ts'
@@ -104,8 +105,8 @@ describe('pace', () => {
 	test('reads as words', () => {
 		const july = new Date(2026, 6, 2)
 		expect(paceLabel(10, 20, july)).toBe('On pace')
-		expect(paceLabel(11, 20, july)).toBe('1 book ahead of pace')
-		expect(paceLabel(7, 20, july)).toBe('3 books behind pace')
+		expect(paceLabel(11, 20, july)).toBe('1 ahead of pace')
+		expect(paceLabel(7, 20, july)).toBe('3 behind pace')
 		expect(paceLabel(20, 20, july)).toBe('Goal reached')
 	})
 })
@@ -124,5 +125,24 @@ describe('year figures', () => {
 	test('average stars, to one place, ignoring books with none', () => {
 		expect(averageRating([book('2026-01-01', 4), book('2026-01-01', 5), book('2026-01-01')])).toBe(4.5)
 		expect(averageRating([book('2026-01-01')])).toBeNull()
+	})
+})
+
+describe('top bar', () => {
+	const cookies = (theme?: string) => ({ get: (name: string) => (name === 'theme' ? theme : undefined) })
+	const bar = (theme?: string) => layout({ cookies: cookies(theme), locals: ctx.locals } as never) as Promise<{ theme: string; counts: Record<string, number> }>
+
+	test('passes the saved theme to the page', async () => {
+		expect((await bar('light')).theme).toBe('light')
+		expect((await bar()).theme).toBe('system')
+	})
+
+	test('counts the books being read, the shelf, and the year against its goal', async () => {
+		await add({ status: 'reading' })
+		await add({ status: 'planned' })
+		await add({ status: 'read', dateRead: `${YEAR}-02-01` })
+		await add({ status: 'read', dateRead: `${YEAR - 1}-02-01` })
+		await setGoal(ctx.app.db!, YEAR, 12)
+		expect((await bar()).counts).toEqual({ reading: 1, shelf: 4, read: 1, goal: 12 })
 	})
 })

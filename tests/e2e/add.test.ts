@@ -45,8 +45,8 @@ test.describe('Add a book', () => {
 		await expect(page.getByLabel('Finished on')).toBeVisible()
 
 		await page.goto('/shelf')
-		await expect(page.getByText(first)).toBeVisible()
-		await expect(page.getByText(second)).toBeVisible()
+		await expect(page.locator('.grid').getByText(first)).toBeVisible()
+		await expect(page.locator('.grid').getByText(second)).toBeVisible()
 	})
 
 	test('the note shows a spinner while the cover comes, then the cover', async ({ page }) => {
@@ -156,7 +156,8 @@ test.describe('Add a book', () => {
 		await page.locator('.toast').getByRole('link', { name: 'Open' }).click()
 		await expect(page.locator('.hero-date')).toHaveText(`Finished ${year}-04-10`)
 		await page.goto(`/shelf?year=${year}`)
-		await expect(page.locator('.tile-title', { hasText: name })).toBeVisible()
+		await page.getByRole('button', { name: /^Read / }).click()
+		await expect(page.locator('.grid .tile', { hasText: name })).toBeVisible()
 	})
 
 	test('a book added as "Already read" is on the shelf', async ({ page }) => {
@@ -168,6 +169,6 @@ test.describe('Add a book', () => {
 		await page.getByRole('button', { name: 'Add to shelf' }).click()
 		await expect(page.locator('.toast')).toContainText(name)
 		await page.goto('/shelf')
-		await expect(page.getByText(name)).toBeVisible({ timeout: 3000 })
+		await expect(page.locator('.grid').getByText(name)).toBeVisible({ timeout: 3000 })
 	})
 })

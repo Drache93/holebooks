@@ -23,6 +23,7 @@
     } = $props();
 
     const today = new Date().toISOString().slice(0, 10);
+    const year = new Date().getFullYear();
     const color = $derived(bookColor(book.id));
     let rating = $state(0);
     let otherDay = $state(false);
@@ -83,7 +84,7 @@
         </fieldset>
 
         <label class="visually-hidden" for="finish-notes">A line to remember it by</label>
-        <textarea id="finish-notes" name="notes" rows="3" placeholder="A line to remember it by…"></textarea>
+        <textarea id="finish-notes" name="notes" rows="3" placeholder="One line to remember it by…"></textarea>
 
         {#if otherDay}
             <label class="day">
@@ -92,23 +93,20 @@
             </label>
         {:else}
             <p class="count">
-                Book {count} of {goal} this year ·
-                <button type="button" class="link" onclick={() => (otherDay = true)}>Not today?</button>
+                Counts as book {count} of {goal} this year ·
+                <button type="button" class="link" onclick={() => (otherDay = true)}>not today?</button>
             </p>
         {/if}
 
         {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-        <div class="buttons">
-            <button type="button" class="ghost" onclick={() => dialog.close()}>Not yet</button>
-            <button class="primary" disabled={saving}>{saving ? "Saving…" : "Mark as finished"}</button>
-        </div>
+        <button class="solid wide" disabled={saving}>{saving ? "Saving…" : `Add to ${year}`}</button>
     </form>
 </dialog>
 
 <style>
     .sheet {
-        width: min(420px, 100vw);
+        width: min(380px, 100vw);
         max-width: 100vw;
         margin: auto;
         padding: 0;
@@ -214,10 +212,10 @@
     }
 
     .stars label {
-        font-size: 2.1rem;
+        font-size: 2rem;
         line-height: 1;
-        padding: 2px 4px;
-        color: var(--text-4);
+        padding: 2px 3px;
+        color: var(--border);
         cursor: pointer;
         border-radius: var(--r-sm);
     }
@@ -240,13 +238,14 @@
 
     textarea {
         width: 100%;
-        padding: 12px 14px;
-        border: 1px solid var(--rule);
+        min-height: 70px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
         border-radius: var(--r);
-        background: var(--bg);
+        background: transparent;
         color: var(--text);
         font-family: var(--font-serif);
-        font-size: 1rem;
+        font-size: 0.95rem;
         line-height: 1.5;
         resize: vertical;
     }
@@ -270,9 +269,12 @@
         border: none;
         background: none;
         color: var(--accent);
+        font-family: var(--font-serif);
+        font-style: italic;
         font-size: inherit;
         text-decoration: underline;
-        text-underline-offset: 3px;
+        text-decoration-color: var(--accent-border);
+        text-underline-offset: 4px;
     }
 
     .day {
@@ -299,33 +301,9 @@
         text-align: center;
     }
 
-    .buttons {
-        display: flex;
-        gap: 8px;
-    }
-
-    .buttons button {
-        flex: 1;
-        padding: 12px 16px;
-        border-radius: 99px;
-        font-size: 0.95rem;
-        font-weight: 600;
-    }
-
-    .ghost {
-        border: 1px solid var(--rule);
-        background: transparent;
-        color: var(--text-2);
-    }
-
-    .primary {
-        border: none;
-        background: var(--text);
-        color: var(--bg);
-    }
-
-    .primary:disabled {
-        opacity: 0.7;
+    textarea::placeholder {
+        font-style: italic;
+        color: var(--text-3);
     }
 
     .visually-hidden {
