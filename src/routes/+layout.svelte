@@ -5,12 +5,14 @@
     import "@fontsource-variable/lora/wght-italic.css";
     import "../app.css";
     import { provideTheme, type ThemeState } from "$lib/theme";
+    import { followBack } from "$lib/back";
 
     let { data, children } = $props();
 
     // svelte-ignore state_referenced_locally
     const theme: ThemeState = $state({ value: data.theme });
     provideTheme(theme);
+    followBack();
 
     const LIGHT = "#F4F4F1";
     const DARK = "#0F1115";

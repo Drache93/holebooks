@@ -5,6 +5,9 @@
 set -e
 
 sdk="$ANDROID_HOME"
+# avdmanager and the emulator don't agree on a default place for AVDs.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 image="system-images;android-34;google_apis;x86_64"
 yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "$image" > /dev/null
 export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
