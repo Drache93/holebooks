@@ -134,8 +134,9 @@ function toBook(raw: Record<string, unknown>): Book {
 		author: raw.author as string,
 		status: raw.status as BookStatus,
 		progress: raw.progress as number,
-		pagesRead: (raw.pagesRead as number) ?? undefined,
-		totalPages: (raw.totalPages as number) ?? undefined,
+		// HyperDB reads an absent number back as 0, and stores 0 as absent.
+		pagesRead: (raw.pagesRead as number) || undefined,
+		totalPages: (raw.totalPages as number) || undefined,
 		dateAdded: raw.dateAdded as string,
 		dateRead: (raw.dateRead as string) ?? undefined,
 		genre: (raw.genre as string) ?? undefined,
