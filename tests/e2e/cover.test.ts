@@ -1,99 +1,38 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, addBook, title, FAKE_COVERS } from './fixtures.ts'
 
-const TEST_COVER_URL = 'https://covers.openlibrary.org/b/id/240726-M.jpg'
-const TAG = `[cover-test]`
+const COVER = `${FAKE_COVERS}/b/id/240726-M.jpg`
 
-async function addBook(page: any, title: string, coverUrl?: string): Promise<string> {
-	await page.goto('/add')
-	await page.locator('#f-title').fill(title)
-	await page.locator('#f-author').fill('Test Author')
-	if (coverUrl) {
-		await page.locator('input[name="coverUrl"]').evaluate(
-			(el: HTMLInputElement, url: string) => { el.value = url },
-			coverUrl
-		)
-	}
-	await page.locator('button[type="submit"]').click()
-	await page.waitForURL(/\/book\//)
-	return page.url().split('/book/')[1]
-}
-
-async function deleteBook(page: any, bookId: string) {
-	await page.goto(`/book/${bookId}`)
-	await page.locator('.del-trigger').click()
-	await page.locator('.del-confirm-box button.btn-danger').click()
-	await page.waitForURL('/')
-}
-
-// Clean up leftover test books from previous runs (books whose title starts with our TAG)
-async function cleanupLeftovers(page: any) {
-	await page.goto('/')
-	while (true) {
-		// Look for any card (reading or tile) whose title contains our tag
-		const stale = page.locator(`.rc-title, .tile-title`).filter({ hasText: TAG }).first()
-		if (!(await stale.isVisible().catch(() => false))) break
-		await stale.click()
-		await page.waitForURL(/\/book\//)
-		const bookId = page.url().split('/book/')[1]
-		await deleteBook(page, bookId)
-	}
-}
-
-test.describe.serial('Cover image caching', () => {
-	test.beforeAll(async ({ browser }) => {
-		const page = await browser.newPage()
-		await cleanupLeftovers(page)
-		await page.close()
+test.describe('Cover image caching', () => {
+	test('a book without a cover shows its initials', async ({ page }) => {
+		const id = await addBook(page.request, { title: 'Quiet Ordinary Lives' })
+		expect((await page.request.get(`/api/books/${id}/cover`)).status()).toBe(404)
+		await page.goto(`/book/${id}`)
+		await expect(page.locator('.cover-initials')).toHaveText('QO')
 	})
 
-	test('book added without coverUrl: cover API returns 404, BookCover shows initials', async ({ page }) => {
-		const title = `${TAG} No Cover`
-		const bookId = await addBook(page, title)
-		try {
-			const res = await page.request.get(`/api/books/${bookId}/cover`)
-			expect(res.status()).toBe(404)
-			await expect(page.locator('.cover-initials')).toBeVisible()
-		} finally {
-			await deleteBook(page, bookId)
-		}
+	test('a cover given when adding is kept and served by the app', async ({ page }) => {
+		const id = await addBook(page.request, { title: title('With Cover'), coverUrl: COVER })
+		const res = await page.request.get(`/api/books/${id}/cover`)
+		expect(res.status()).toBe(200)
+		expect(res.headers()['content-type']).toBe('image/png')
+
+		await page.goto(`/book/${id}`)
+		const img = page.locator('.cover-photo')
+		await expect(img).toHaveAttribute('src', `/api/books/${id}/cover`)
+		await expect(img).toHaveJSProperty('complete', true)
+		expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+
+		await page.goto('/')
+		await expect(page.locator(`img[src="/api/books/${id}/cover"]`)).toBeVisible()
 	})
 
-	test('book added with coverUrl: cover API returns image, BookCover uses API endpoint', async ({ page }) => {
-		const title = `${TAG} With Cover`
-		const bookId = await addBook(page, title, TEST_COVER_URL)
-		try {
-			const res = await page.request.get(`/api/books/${bookId}/cover`)
-			expect(res.status()).toBe(200)
-			expect(res.headers()['content-type']).toMatch(/^image\//)
-
-			const body = await res.body()
-			expect(body.byteLength).toBeGreaterThan(1000)
-
-			const img = page.locator('.cover-photo')
-			await expect(img).toBeVisible()
-			const src = await img.getAttribute('src')
-			expect(src).toBe(`/api/books/${bookId}/cover`)
-		} finally {
-			await deleteBook(page, bookId)
-		}
-	})
-
-	test('cover img src is local, not an external URL', async ({ page }) => {
-		const title = `${TAG} Cached`
-		const bookId = await addBook(page, title, TEST_COVER_URL)
-		try {
-			const img = page.locator('.cover-photo')
-			await expect(img).toBeVisible()
-			const src = await img.getAttribute('src')
-			expect(src).not.toContain('openlibrary.org')
-			expect(src).toBe(`/api/books/${bookId}/cover`)
-
-			// Check shelf page uses the local src too
-			await page.goto('/')
-			const shelfImg = page.locator(`img[src="/api/books/${bookId}/cover"]`)
-			await expect(shelfImg).toBeVisible()
-		} finally {
-			await deleteBook(page, bookId)
-		}
+	// Privacy and offline gap: a book with no kept cover asks
+	// covers.openlibrary.org by title, from the phone, every time it's shown
+	// (and that URL form isn't one Open Library serves).
+	test.fail('a book without a cover asks nothing of Open Library', async ({ page, outside }) => {
+		const id = await addBook(page.request, { title: title('Private') })
+		await page.goto(`/book/${id}`)
+		await expect(page.locator('.cover-initials')).toBeVisible()
+		expect(outside).not.toContain('covers.openlibrary.org')
 	})
 })

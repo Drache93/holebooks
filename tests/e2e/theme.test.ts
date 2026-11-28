@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures.ts'
 
 test.describe('Theme', () => {
 	test('follows the system dark scheme by default', async ({ page }) => {
