@@ -61,7 +61,9 @@ The app is on bare-native 0.3 (Bare 1.38), like ekho. sveltekit-adapter-bare 0.2
 
 The adapter bundles the server as ESM and leaves every package in `dependencies` outside the bundle. A CommonJS module inside the bundle that requires one of those (such as `b4a`) fails at start with "Dynamic require of … is not supported". `npm run test:build` (after `npm run build`) finds these; move the package to `devDependencies` so it's bundled.
 
-The Build workflow also installs the APK on an Android emulator, opens it, and keeps logcat and a screenshot (the `android-emulator` artifact).
+The Build workflow also installs the APK on an Android emulator, opens it, presses back on the first page and checks the app closes without crashing, and keeps logcat and a screenshot (the `android-emulator` artifact).
+
+Android's back button and edge swipe come from `bare-navigation-android` (as in ekho), wired in the adapter patch (`files/lib/back.js`): each press goes to the page over `/__back`, and `src/lib/back.ts` goes back in the page's history, or closes the app from the first page. The patch also closes the server, its connections and the app's storage when Bare exits, since Bare can't end while anything is left open. The macOS build defers `bare-navigation-android`, which is Android only.
 
 ## Coverage
 
