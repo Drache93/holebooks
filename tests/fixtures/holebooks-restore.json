@@ -1,0 +1,24 @@
+{
+  "format": "holebooks-library",
+  "version": 1,
+  "exportedAt": "2026-11-28T07:30:00.000Z",
+  "books": [
+    { "title": "Use of Weapons", "author": "Iain Banks", "status": "reading", "pagesRead": 91, "totalPages": 400, "genre": "Long Now Manual for Civilization" },
+    { "title": "The Autobiography of Kathryn Janeway", "author": "Una McCormack", "status": "reading", "pagesRead": 10, "totalPages": 288, "genre": "English literature" },
+    { "title": "Prelude to Foundation", "author": "Isaac Asimov", "status": "reading", "pagesRead": 104, "totalPages": 440, "genre": "American science fiction" },
+    { "title": "The Autobiography of Jean-Luc Picard", "author": "Jean-Luc Picard", "status": "read", "pagesRead": 280, "totalPages": 280, "genre": "Fiction", "rating": 5, "dateStarted": "2026-10-31", "dateRead": "2026-10-31", "notes": "Brings together all the stores really nicely" },
+    { "title": "Foundation", "author": "Isaac Asimov", "status": "planned", "totalPages": 240 },
+    { "title": "The Hitch Hiker's Guide to the Galaxy", "author": "Douglas Adams", "status": "planned", "totalPages": 764 },
+    { "title": "The House in the Cerulean Sea / Under the Whispering Door / In the Lives of Puppets", "author": "T. J. Klune", "status": "planned", "totalPages": 1232 },
+    { "title": "A Promised Land", "author": "Barack Obama", "status": "planned", "totalPages": 928 },
+    { "title": "Places in the Darkness", "author": "Christopher Brookmyre", "status": "planned", "totalPages": 448 },
+    { "title": "Foundation and Empire", "author": "Isaac Asimov", "status": "planned", "totalPages": 253 },
+    { "title": "Before the Coffee Gets Cold", "author": "川口俊和", "status": "planned", "totalPages": 240 },
+    { "title": "Night Without Stars", "author": "Peter F. Hamilton", "status": "planned", "totalPages": 711 },
+    { "title": "The Autobiography of James T. Kirk", "author": "Kirk, James T. (Fictitious character)", "status": "planned", "totalPages": 280 },
+    { "title": "Bloody Dangerous", "author": "Colin Bell", "status": "planned", "totalPages": 288 },
+    { "title": "Life 3.0", "author": "Max Tegmark", "status": "planned", "totalPages": 384 },
+    { "title": "Forward the Foundation", "author": "Isaac Asimov", "status": "planned", "totalPages": 447 },
+    { "title": "Empireland", "author": "Sathnam Sanghera", "status": "planned", "totalPages": 368 }
+  ]
+}

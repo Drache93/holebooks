@@ -1,4 +1,5 @@
-import { describe, test, expect } from 'vitest'
+import { describe, test, expect, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { GET as exportFile } from '../../src/routes/api/library/+server.ts'
 import { load, actions } from '../../src/routes/library/+page.server.ts'
 import { createBook, getAllBooks, getCoverImage, putCover } from '../../src/lib/server/books.ts'
@@ -65,5 +66,46 @@ describe('import', () => {
 	test('nothing chosen or pasted, or a file that is not a library, is refused', async () => {
 		expect(await importForm({})).toMatchObject({ status: 400, data: { message: 'Choose a library file, or paste one' } })
 		expect(await importForm({ text: 'not json' })).toMatchObject({ status: 400 })
+	})
+
+	// Found on a phone: the app runs on Bare, which has no File global, and
+	// checking `instanceof File` threw before the import began, as a bare 500.
+	test('a file restores on a runtime with no File global', async () => {
+		const text = readFileSync(new URL('../fixtures/holebooks-restore.json', import.meta.url), 'utf8')
+		const body = new FormData()
+		body.set('file', new Blob([text]), 'holebooks-restore.json')
+		body.set('replace', 'on')
+		const request = new Request('http://holebooks.test/', { method: 'POST', body })
+		vi.stubGlobal('File', undefined)
+		try {
+			const res = await (actions.import as (e: unknown) => Promise<unknown>)({ request, locals: ctx.locals })
+			expect(res).toEqual({ imported: true, added: 17, updated: 0 })
+		} finally {
+			vi.unstubAllGlobals()
+		}
+		const books = await getAllBooks(ctx.app.db!)
+		expect(books).toHaveLength(17)
+		const picard = books.find((b) => b.title === 'The Autobiography of Jean-Luc Picard')
+		expect(picard).toMatchObject({ status: 'read', rating: 5, dateRead: '2026-10-31', progress: 100 })
+	})
+
+	test('an empty file is the same as none', async () => {
+		const body = new FormData()
+		body.set('file', new Blob([]), 'empty.json')
+		const request = new Request('http://holebooks.test/', { method: 'POST', body })
+		const res = await (actions.import as (e: unknown) => Promise<unknown>)({ request, locals: ctx.locals })
+		expect(res).toMatchObject({ status: 400, data: { message: 'Choose a library file, or paste one' } })
+	})
+
+	test('a form that cannot be read, or an import that fails, says why', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {})
+		const broken = { formData: () => Promise.reject(new Error('stream ended early')) }
+		const unread = await (actions.import as (e: unknown) => Promise<unknown>)({ request: broken, locals: ctx.locals })
+		expect(unread).toMatchObject({ status: 400, data: { message: 'Couldn’t read the file: stream ended early' } })
+
+		vi.spyOn(ctx.app.db!, 'put').mockRejectedValue(new Error('disk full'))
+		const text = JSON.stringify([{ title: 'Piranesi', author: 'Susanna Clarke' }])
+		expect(await importForm({ text })).toMatchObject({ status: 500, data: { message: 'The import stopped: disk full' } })
+		vi.restoreAllMocks()
 	})
 })

@@ -11,10 +11,15 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 export const actions: Actions = {
 	import: async ({ request, locals }) => {
-		const data = await request.formData()
-		const file = data.get('file')
-		const pasted = String(data.get('text') ?? '').trim()
-		const text = file instanceof File && file.size > 0 ? await file.text() : pasted
+		let data: FormData
+		let text: string
+		try {
+			data = await request.formData()
+			text = (await fileText(data.get('file'))) || String(data.get('text') ?? '').trim()
+		} catch (err) {
+			console.error('[import]', err)
+			return fail(400, { message: `Couldn’t read the file: ${reason(err)}` })
+		}
 		if (!text) return fail(400, { message: 'Choose a library file, or paste one' })
 
 		let books
@@ -30,7 +35,19 @@ export const actions: Actions = {
 			return { imported: true, ...result }
 		} catch (err) {
 			console.error('[import]', err)
-			return fail(500, { message: err instanceof Error ? err.message : 'Server error' })
+			return fail(500, { message: `The import stopped: ${reason(err)}` })
 		}
 	}
+}
+
+// The text of an uploaded file, or '' if none was chosen. Not `instanceof File`:
+// Bare, which the app runs on, has no File global, only what formData() returns.
+async function fileText(value: FormDataEntryValue | null): Promise<string> {
+	if (value === null || typeof value === 'string') return ''
+	if (!value.size) return ''
+	return (await value.text()).trim()
+}
+
+function reason(err: unknown): string {
+	return err instanceof Error ? err.message : String(err)
 }
