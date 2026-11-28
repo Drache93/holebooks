@@ -177,3 +177,13 @@ export function importedMessage(added: number, updated: number): string {
 	if (updated === 0) return `Imported ${books(added)}`
 	return `Imported ${books(added)}, updated ${updated}`
 }
+
+// What the library screen says after looking for missing covers.
+export function coversMessage({ found, missing, failed }: { found: number; missing: number; failed: number }): string {
+	const books = (n: number) => `${n} ${n === 1 ? 'book' : 'books'}`
+	const parts: string[] = []
+	if (found > 0) parts.push(`Found ${found} ${found === 1 ? 'cover' : 'covers'}.`)
+	if (missing > 0) parts.push(`Open Library has none for ${books(missing)}.`)
+	if (failed > 0) parts.push(`Couldn’t reach Open Library for ${books(failed)}; try again later.`)
+	return parts.length > 0 ? parts.join(' ') : 'Every book already has a cover.'
+}

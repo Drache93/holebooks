@@ -8,7 +8,8 @@ import {
 	putBook,
 	putCover,
 	updateBook,
-	deleteBook
+	deleteBook,
+	hasCover
 } from '$lib/server/books'
 import { findCover, sources } from '$lib/server/openlibrary'
 import b4a from 'b4a'
@@ -78,20 +79,65 @@ export async function importLibrary(
 	return { added: plan.creates.length, updated: plan.updates.length, covers }
 }
 
+export interface CoverSearch {
+	// Books given a cover.
+	found: number
+	// Books Open Library has no cover for, by id.
+	missing: string[]
+	// Books whose search failed, as when offline: tried again next time.
+	failed: number
+}
+
+export interface CoverSearchOptions {
+	// Books to leave out, such as those Open Library had nothing for lately.
+	skip?: Set<string>
+	// Milliseconds between searches, to go easy on Open Library.
+	pause?: number
+	// Checked before each search: true stops, as when the app is closing.
+	stopped?: () => boolean
+}
+
+// Look up a cover for every book with none at all: no photo, no picture saved
+// and no link to one. A book with a photo is never touched.
+export async function findMissingCovers(
+	db: DB,
+	opts: CoverSearchOptions = {}
+): Promise<CoverSearch> {
+	const books: Book[] = []
+	for (const book of await getAllBooks(db)) {
+		if (book.coverUrl || opts.skip?.has(book.id)) continue
+		if (!(await hasCover(db, book.id))) books.push(book)
+	}
+	return findCovers(db, books, opts)
+}
+
 // One book at a time, to go easy on Open Library. A book it doesn't know, or a
 // failed search, keeps the initials it shows now.
-async function findCovers(db: DB, books: Book[]): Promise<void> {
-	for (const book of books) {
+async function findCovers(
+	db: DB,
+	books: Book[],
+	{ pause = 0, stopped = () => false }: CoverSearchOptions = {}
+): Promise<CoverSearch> {
+	const result: CoverSearch = { found: 0, missing: [], failed: 0 }
+	for (const [i, book] of books.entries()) {
+		if (stopped()) break
+		if (i > 0 && pause > 0) await new Promise((resolve) => setTimeout(resolve, pause))
 		let coverUrl: string | null
 		try {
 			coverUrl = await findCover(book.title, book.author, sources())
 		} catch {
+			result.failed++
 			continue
 		}
-		if (coverUrl === null) continue
+		if (coverUrl === null) {
+			result.missing.push(book.id)
+			continue
+		}
 		await updateBook(db, book.id, { coverUrl })
 		await cacheCoverImage(db, book.id, coverUrl)
+		result.found++
 	}
+	return result
 }
 
 function noop() {}

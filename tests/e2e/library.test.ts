@@ -165,3 +165,23 @@ test.describe('Library — import', () => {
 		await expect(page.locator('.tile').filter({ hasText: t }).locator('img')).toBeVisible()
 	})
 })
+
+test.describe('Library — covers', () => {
+	test('Find missing covers gives a book added by hand its cover', async ({ page, request }) => {
+		const t = `Dune by hand ${run}`
+		await page.goto('/add')
+		await page.waitForLoadState('networkidle')
+		await page.getByLabel('Title *').fill(t)
+		await page.getByLabel('Author *').fill('Frank Herbert')
+		await page.getByRole('button', { name: 'Add to shelf' }).click()
+		await expect(page).not.toHaveURL(/\/add/)
+
+		await page.goto('/library')
+		await page.waitForLoadState('networkidle')
+		await page.locator('.covers-btn').click()
+		await expect(page.locator('.covers-msg')).toContainText(/Found \d+ covers?\./)
+		const file = await (await request.get('/api/library')).json()
+		expect(file.books.find((b: { title: string }) => b.title === t)?.coverUrl).toMatch(/\/b\/id\/42-M\.jpg$/)
+	})
+})
+

@@ -2,7 +2,7 @@ import type { PageServerLoad, Actions } from './$types'
 import { fail, redirect } from '@sveltejs/kit'
 import { getAllBooks } from '$lib/server/books'
 import { importLibrary } from '$lib/server/library'
-import { parseLibrary } from '$lib/library'
+import { parseLibrary, coversMessage } from '$lib/library'
 import { pickerAvailable, pickFile } from 'holebooks-file-picker'
 import b4a from 'b4a'
 
@@ -29,6 +29,13 @@ export const actions: Actions = {
 		}
 		if (!text) return fail(400, { message: 'Choose a library file, or paste one' })
 		return importText(locals, text, data.get('replace') === 'on')
+	},
+
+	// Look up a cover for every book with none, including those Open Library
+	// had nothing for before.
+	covers: async ({ locals }) => {
+		const { found, missing, failed } = await locals.app!.findMissingCovers({ retry: true })
+		return { covers: coversMessage({ found, missing: missing.length, failed }) }
 	},
 
 	// Android's file chooser, then the file picked imported as above.
