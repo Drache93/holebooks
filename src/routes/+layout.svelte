@@ -1,14 +1,27 @@
 <script lang="ts">
     import "../app.css";
+    import { provideTheme, type ThemeState } from "$lib/theme";
 
-    let { children } = $props();
+    let { data, children } = $props();
+
+    // svelte-ignore state_referenced_locally
+    const theme: ThemeState = $state({ value: data.theme });
+    provideTheme(theme);
+
+    const LIGHT = "#F4F4F1";
+    const DARK = "#0F1115";
 </script>
 
 <svelte:head>
     <link rel="icon" type="image/png" href="/holebooks.png" />
     <link rel="apple-touch-icon" href="/holebooks.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#ffffff" />
+    {#if theme.value === "system"}
+        <meta name="theme-color" content={LIGHT} media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content={DARK} media="(prefers-color-scheme: dark)" />
+    {:else}
+        <meta name="theme-color" content={theme.value === "dark" ? DARK : LIGHT} />
+    {/if}
     <title>Holebooks</title>
 </svelte:head>
 

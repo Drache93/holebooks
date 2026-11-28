@@ -658,15 +658,15 @@
     /* ── Error banner ── */
     .action-error {
         padding: 10px var(--page-pad);
-        background: #fef2f2;
-        border-bottom: 1px solid #fecaca;
-        color: #dc2626;
+        background: var(--danger-bg);
+        border-bottom: 1px solid var(--danger-border);
+        color: var(--danger);
         font-size: 0.875rem;
     }
 
     /* ── Hero ── */
     .hero {
-        background: #1a2332;
+        background: var(--hero);
     }
 
     .hero-inner {
@@ -714,7 +714,7 @@
         height: 22px;
         border-radius: 50%;
         background: var(--green);
-        color: #fff;
+        color: var(--on-accent);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -1101,7 +1101,7 @@
         width: 100%;
         padding: 11px 16px;
         background: var(--accent);
-        color: #fff;
+        color: var(--on-accent);
         border: none;
         border-radius: var(--r-sm);
         font-size: 0.9rem;
@@ -1130,7 +1130,7 @@
         width: 100%;
         padding: 11px 16px;
         background: var(--green);
-        color: #fff;
+        color: var(--on-accent);
         border: none;
         border-radius: var(--r-sm);
         font-size: 0.9rem;
@@ -1171,8 +1171,8 @@
 
     .btn-danger {
         padding: 7px 14px;
-        background: #dc2626;
-        color: #fff;
+        background: var(--danger);
+        color: var(--on-accent);
         border: none;
         border-radius: var(--r-sm);
         font-size: 0.8rem;
@@ -1284,12 +1284,12 @@
     }
 
     .del-trigger:hover {
-        color: #dc2626;
+        color: var(--danger);
     }
 
     .del-confirm-box {
         background: var(--surface);
-        border: 1px solid #fecaca;
+        border: 1px solid var(--danger-border);
         border-radius: var(--r-sm);
         padding: 14px;
     }

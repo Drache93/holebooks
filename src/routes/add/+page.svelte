@@ -496,7 +496,7 @@
 		width: 100%;
 		padding: 14px;
 		background: var(--accent);
-		color: #fff;
+		color: var(--on-accent);
 		border: none;
 		border-radius: var(--r-sm);
 		font-size: 1rem;
@@ -511,10 +511,10 @@
 	/* ── Error ── */
 	.error-msg {
 		padding: 12px 16px;
-		background: #FEF2F2;
-		border: 1px solid #FECACA;
+		background: var(--danger-bg);
+		border: 1px solid var(--danger-border);
 		border-radius: var(--r-sm);
-		color: #DC2626;
+		color: var(--danger);
 		font-size: 0.875rem;
 	}
 
