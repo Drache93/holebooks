@@ -2,13 +2,15 @@ import type { PageServerLoad, Actions } from './$types'
 import { getBook, updateBook, deleteBook, setCover } from '$lib/server/books'
 import { imageType } from '$lib/server/image'
 import b4a from 'b4a'
+import { pickerAvailable } from 'holebooks-file-picker'
 import { error, fail } from '@sveltejs/kit'
 
 export const load: PageServerLoad = async ({ params, locals }) => {
 	await locals.app?.ready()
 	const book = await getBook(locals.app!.db!, params.id)
 	if (!book) error(404, 'Book not found')
-	return { book }
+	// The phone's web view has no file chooser or camera, so the app opens Android's.
+	return { book, canPick: pickerAvailable() }
 }
 
 // A patch where null removes the field.

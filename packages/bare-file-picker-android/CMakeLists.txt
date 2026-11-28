@@ -49,6 +49,7 @@ add_dex(
   SOURCES
     android/PickerBridge.java
     android/PickerActivity.java
+    android/CaptureProvider.java
   INCLUDE_JARS
     ${android_jar}
 )

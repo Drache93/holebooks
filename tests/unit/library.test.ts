@@ -81,7 +81,7 @@ describe('import', () => {
 
 	test('a photo cover in the file shows, though the book has no cover address', async () => {
 		const text = JSON.stringify([{ title: 'Bloody Dangerous', author: 'Jack Bryan', cover: { contentType: 'image/jpeg', data: 'AQID' } }])
-		await importForm({ text })
+		await imported(() => importForm({ text }))
 		const [book] = await getAllBooks(ctx.app.db!)
 		expect(book.coverUrl).toBeUndefined()
 		expect(book.coverVersion).toBeGreaterThan(0)

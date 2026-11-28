@@ -1,11 +1,10 @@
 <script lang="ts">
-    import { enhance } from "$app/forms";
+    import { enhance, deserialize } from "$app/forms";
     import { invalidateAll, goto } from "$app/navigation";
     import { untrack } from "svelte";
     import type { PageProps } from "./$types";
     import BookCover from "$lib/BookCover.svelte";
     import { coverImage } from "$lib/image";
-    import type { SubmitFunction } from "@sveltejs/kit";
 
     let { data }: PageProps = $props();
 
@@ -54,8 +53,8 @@
     let finishDate = $state(new Date().toISOString().slice(0, 10));
     let showDatePicker = $state(false);
     let actionError = $state<string | null>(null);
-    let coverForm = $state<HTMLFormElement>();
     let coverSaving = $state(false);
+    let coverMenu = $state(false);
     const hasCover = $derived(!!(book.coverUrl || book.coverVersion));
 
     $effect(() => {
@@ -97,25 +96,52 @@
             };
     }
 
-    // Sends the chosen photo made small, since a phone's photo is megabytes
-    // and every synced device keeps a copy.
-    const coverEnhance: SubmitFunction = async ({ formData, cancel }) => {
-        const photo = formData.get("cover");
-        if (!(photo instanceof Blob) || !photo.size) return cancel();
+    // Sends a photo for the cover, made small first, since a phone's photo is
+    // megabytes and every synced device keeps a copy.
+    async function saveCover(photo: Blob) {
         coverSaving = true;
-        formData.set("cover", await coverImage(photo), "cover");
-        return async ({ result, update }) => {
-            coverSaving = false;
-            if (result.type === "failure" || result.type === "error") {
-                showError(
-                    (result.type === "failure" && result.data?.message) ||
-                        "Couldn’t save the cover, try again",
-                );
-                return;
+        try {
+            const fd = new FormData();
+            fd.set("cover", await coverImage(photo), "cover");
+            const res = await fetch("?/setCover", {
+                method: "POST",
+                body: fd,
+                headers: { "x-sveltekit-action": "true" },
+            });
+            const result = deserialize(await res.text());
+            if (result.type === "failure") {
+                showError(String(result.data?.message ?? "Couldn’t save the cover"));
+            } else if (result.type === "error") {
+                showError("Couldn’t save the cover, try again");
+            } else {
+                await invalidateAll();
             }
-            await update({ reset: true });
-        };
-    };
+        } catch {
+            showError("Couldn’t save the cover, try again");
+        } finally {
+            coverSaving = false;
+        }
+    }
+
+    // On the phone: Android's file chooser or camera, opened by the app, since
+    // its web view has neither. Backing out changes nothing.
+    async function fromPhone(how: "pick" | "camera") {
+        coverMenu = false;
+        const res = await fetch(
+            how === "camera" ? "/api/picker?camera" : "/api/picker?type=image/*",
+            { method: "POST" },
+        ).catch(() => null);
+        if (!res || !res.ok) {
+            showError(
+                how === "camera"
+                    ? "Couldn’t open the camera"
+                    : "Couldn’t open your photos",
+            );
+            return;
+        }
+        if (res.status === 204) return;
+        await saveCover(await res.blob());
+    }
 
     async function saveRating(stars: number) {
         pendingRating = stars;
@@ -166,6 +192,28 @@
         }
     }
 </script>
+
+<svelte:window
+    onkeydown={(e) => {
+        if (e.key === "Escape") coverMenu = false;
+    }}
+    onclick={(e) => {
+        if (coverMenu && !(e.target as Element).closest(".cover-col"))
+            coverMenu = false;
+    }}
+/>
+
+{#snippet cameraIcon()}
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path
+            d="M2.5 5.5h2l1.2-2h4.6l1.2 2h2v7.5h-11z"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linejoin="round"
+        />
+        <circle cx="8" cy="9" r="2.3" stroke="currentColor" stroke-width="1.4" />
+    </svg>
+{/snippet}
 
 <div class="page">
     <!-- ── Nav bar ── -->
@@ -221,47 +269,46 @@
                         <span class="cover-saving" role="status">Saving…</span>
                     {/if}
                 </div>
-                <form
-                    bind:this={coverForm}
-                    method="POST"
-                    action="?/setCover"
-                    enctype="multipart/form-data"
-                    class="cover-form"
-                    use:enhance={coverEnhance}
-                >
+                {#if data.canPick}
+                    <button
+                        type="button"
+                        class="cover-change"
+                        class:busy={coverSaving}
+                        aria-expanded={coverMenu}
+                        aria-controls="cover-menu"
+                        onclick={() => (coverMenu = !coverMenu)}
+                    >
+                        {@render cameraIcon()}
+                        {hasCover ? "Change cover" : "Add cover"}
+                    </button>
+                {:else}
                     <label class="cover-change" class:busy={coverSaving}>
-                        <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 16 16"
-                            fill="none"
-                            aria-hidden="true"
-                        >
-                            <path
-                                d="M2.5 5.5h2l1.2-2h4.6l1.2 2h2v7.5h-11z"
-                                stroke="currentColor"
-                                stroke-width="1.4"
-                                stroke-linejoin="round"
-                            />
-                            <circle
-                                cx="8"
-                                cy="9"
-                                r="2.3"
-                                stroke="currentColor"
-                                stroke-width="1.4"
-                            />
-                        </svg>
+                        {@render cameraIcon()}
                         {hasCover ? "Change cover" : "Add cover"}
                         <input
                             type="file"
-                            name="cover"
                             accept="image/*"
                             class="visually-hidden"
                             disabled={coverSaving}
-                            onchange={() => coverForm?.requestSubmit()}
+                            onchange={(e) => {
+                                const input = e.currentTarget;
+                                const photo = input.files?.[0];
+                                input.value = "";
+                                if (photo) saveCover(photo);
+                            }}
                         />
                     </label>
-                </form>
+                {/if}
+                {#if coverMenu}
+                    <div class="cover-menu" id="cover-menu">
+                        <button type="button" onclick={() => fromPhone("pick")}
+                            >Choose a photo</button
+                        >
+                        <button type="button" onclick={() => fromPhone("camera")}
+                            >Take a photo</button
+                        >
+                    </div>
+                {/if}
             </div>
             <div class="hero-meta">
                 <h1 class="hero-title">{book.title}</h1>
@@ -821,12 +868,6 @@
         }
     }
 
-    .cover-form {
-        margin: 0;
-        display: flex;
-        justify-content: center;
-    }
-
     /* On the hero, which is dark in both themes. */
     .cover-change {
         display: inline-flex;
@@ -839,6 +880,7 @@
         border-radius: 99px;
         background: rgba(255, 255, 255, 0.08);
         color: rgba(255, 255, 255, 0.85);
+        font-family: inherit;
         font-size: 0.72rem;
         font-weight: 600;
         white-space: nowrap;
@@ -851,13 +893,50 @@
         background: rgba(255, 255, 255, 0.14);
         border-color: rgba(255, 255, 255, 0.34);
     }
-    .cover-change:focus-within {
+    .cover-change:focus-visible,
+    .cover-change:has(:focus-visible) {
         outline: 2px solid var(--accent-2);
         outline-offset: 2px;
     }
     .cover-change.busy {
         opacity: 0.6;
         pointer-events: none;
+    }
+
+    .cover-col {
+        position: relative;
+    }
+
+    .cover-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        z-index: 10;
+        min-width: 170px;
+        display: flex;
+        flex-direction: column;
+        padding: 6px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--r);
+        box-shadow: var(--shadow-lg);
+    }
+    .cover-menu button {
+        min-height: 44px;
+        padding: 10px 12px;
+        border: none;
+        border-radius: var(--r-sm);
+        background: transparent;
+        color: var(--text);
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+    }
+    .cover-menu button:hover,
+    .cover-menu button:focus-visible {
+        background: var(--accent-dim);
+        color: var(--accent);
     }
 
     .cover-saving {

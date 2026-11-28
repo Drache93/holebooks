@@ -15,6 +15,7 @@ public class PickerBridge {
   private static Application app;
   private static int state = IDLE;
   private static String[] types = new String[] {"*/*"};
+  private static boolean camera = false;
   private static String name;
   private static byte[] data;
   private static String error;
@@ -25,8 +26,18 @@ public class PickerBridge {
 
   // Show the system's file chooser, for files of these MIME types.
   public static synchronized void open(String[] mimeTypes) {
+    start(mimeTypes, false);
+  }
+
+  // Take a photo with the camera app instead; it comes back as a JPEG.
+  public static synchronized void capture() {
+    start(new String[] {"image/jpeg"}, true);
+  }
+
+  private static void start(String[] mimeTypes, boolean withCamera) {
     state = WAITING;
     types = mimeTypes;
+    camera = withCamera;
     name = null;
     data = null;
     error = null;
@@ -62,6 +73,10 @@ public class PickerBridge {
 
   static synchronized String[] types() {
     return types;
+  }
+
+  static synchronized boolean camera() {
+    return camera;
   }
 
   static synchronized void picked(String n, byte[] d) {
