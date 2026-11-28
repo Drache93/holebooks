@@ -116,6 +116,34 @@ test('a linked device gets the library and both can write to it', { timeout: 60_
 	await phone.close()
 })
 
+test('a device with a library of its own joins one with many books, and nothing crashes', { timeout: 60_000 }, async () => {
+	// As on Dominic's Mac: the joining device has books, so it writes them into
+	// the shared library as soon as it joins. It may do that only once the
+	// device showing the code has added it as a writer, which can arrive after
+	// the library itself.
+	const phone = await device({ seed: true })
+	const laptop = await device()
+	const image = new Uint8Array(2048).fill(7)
+	for (let i = 0; i < 20; i++) {
+		const book = await books.createBook(phone.db!, { ...BOOK, title: `Phone ${i}` })
+		await books.putCover(phone.db!, book.id, image, 'image/jpeg')
+	}
+	for (let i = 0; i < 17; i++) {
+		const book = await books.createBook(laptop.db!, { ...BOOK, title: `Laptop ${i}` })
+		await books.putCover(laptop.db!, book.id, image, 'image/jpeg')
+	}
+
+	await link(phone, laptop)
+	expect(laptop.db!.writable).toBe(true)
+
+	const count = async (app: HolebooksApp) => (await books.getAllBooks(app.db!)).length
+	await eventually(async () => (await count(phone)) === 9 + 20 + 17)
+	await eventually(async () => (await count(laptop)) === 9 + 20 + 17)
+
+	await laptop.close()
+	await phone.close()
+})
+
 test('a cover added on one device shows on the other', { timeout: 60_000 }, async () => {
 	const phone = await device()
 	const laptop = await device()
