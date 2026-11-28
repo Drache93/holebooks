@@ -1,0 +1,17 @@
+{
+  "name": "holebooks-file-picker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Picking a file from the server side: Android's file chooser on Android, none elsewhere",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "android": "./android.js",
+      "default": "./default.js"
+    }
+  },
+  "dependencies": {
+    "bare-file-picker-android": "file:../bare-file-picker-android"
+  }
+}

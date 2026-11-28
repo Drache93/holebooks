@@ -1,0 +1,36 @@
+{
+  "name": "bare-file-picker-android",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pick a file with Android's file chooser, for the Bare runtime",
+  "exports": {
+    "./package": "./package.json",
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "binding.cc",
+    "binding.js",
+    "CMakeLists.txt",
+    "android/",
+    "prebuilds",
+    "index.d.ts"
+  ],
+  "addon": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Drache93/holebooks.git",
+    "directory": "packages/bare-file-picker-android"
+  },
+  "author": "Dominic Cassidy",
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "cmake-android": "^0.1.9",
+    "cmake-bare": "^1.19.1",
+    "cmake-fetch": "^1.6.0",
+    "cmake-java": "^0.1.3"
+  }
+}

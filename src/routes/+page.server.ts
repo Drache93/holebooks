@@ -1,5 +1,6 @@
 import type { PageServerLoad } from './$types'
 import { getAllBooks, computeYearStats } from '$lib/server/books'
+import { importedMessage } from '$lib/library'
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	await locals.app?.ready()
@@ -30,6 +31,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		planned: books.filter((b) => b.status === 'planned'),
 		stats,
 		year: yearParam,
-		years: yearsWithReads
+		years: yearsWithReads,
+		// Set when an import has just brought the user here.
+		toast: url.searchParams.has('added')
+			? importedMessage(count(url, 'added'), count(url, 'updated'))
+			: null
 	}
+}
+
+function count(url: URL, name: string): number {
+	return Math.max(0, Math.floor(Number(url.searchParams.get(name)) || 0))
 }
