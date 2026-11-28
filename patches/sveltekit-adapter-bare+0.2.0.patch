@@ -273,10 +273,10 @@ index acace2e..c068135 100644
 +export { read_asset } from './read-asset.js'
 diff --git a/node_modules/sveltekit-adapter-bare/files/lib/titlebar.js b/node_modules/sveltekit-adapter-bare/files/lib/titlebar.js
 new file mode 100644
-index 0000000..b73a17c
+index 0000000..f1f2eb5
 --- /dev/null
 +++ b/node_modules/sveltekit-adapter-bare/files/lib/titlebar.js
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,76 @@
 +// macOS: no title bar. An empty unified toolbar makes the bar 52 points tall
 +// with the traffic lights centred in it, and the page draws its own top bar
 +// there (data-window="mac" on <html>, from hooks.server.ts), leaving 88
@@ -293,6 +293,7 @@ index 0000000..b73a17c
 +
 +let root = null
 +let strips = []
++let full = false
 +
 +export function hideTitleBar(win, content) {
 +  root = content
@@ -301,10 +302,28 @@ index 0000000..b73a17c
 +  native.styleMask = native.styleMask | STYLE_MASK.FULL_SIZE_CONTENT_VIEW
 +  native.titlebarAppearsTransparent = true
 +  native.titleVisibility = TITLE_VISIBILITY.HIDDEN
-+  native.toolbar = new Toolbar({ identifier: 'holebooks' })
++  const toolbar = new Toolbar({ identifier: 'holebooks' })
++  native.toolbar = toolbar
 +  native.toolbarStyle = TOOLBAR_STYLE.UNIFIED
 +  // Until the page says where its controls are, only the lights' corner drags.
 +  place([[0, LIGHTS]])
++
++  // Full screen has no lights and nothing to drag, and a toolbar there is a
++  // bar of its own over the page: take it away until the window comes back,
++  // and lay the page out again at the screen's size.
++  native.on('didEnterFullScreen', () => {
++    full = true
++    native.toolbar = null
++    place([])
++    win.layout()
++  })
++  native.on('didExitFullScreen', () => {
++    full = false
++    native.toolbar = toolbar
++    native.toolbarStyle = TOOLBAR_STYLE.UNIFIED
++    place([[0, LIGHTS]])
++    win.layout()
++  })
 +}
 +
 +function place(spans) {
@@ -324,7 +343,7 @@ index 0000000..b73a17c
 +  req.on('data', (chunk) => (body += chunk))
 +  req.on('end', () => {
 +    try {
-+      const spans = JSON.parse(body)
++      const spans = full ? [] : JSON.parse(body)
 +      place(spans.filter(([x, w]) => Number.isFinite(x) && Number.isFinite(w) && w > 0))
 +      res.statusCode = 204
 +    } catch {

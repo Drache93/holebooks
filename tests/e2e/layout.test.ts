@@ -95,7 +95,8 @@ test('a very long title and author still fit on a phone', async ({ page }) => {
 // click (POST /__titlebar), so those strips must miss every control, and
 // nothing to click may sit under the lights.
 test.describe('Mac window', () => {
-	test.use({ viewport: { width: 1280, height: 900 } })
+	// A window is never as big as its screen, which has the menu bar too.
+	test.use({ viewport: { width: 1280, height: 900 }, screen: { width: 1512, height: 982 } })
 
 	for (const screen of SCREENS) {
 		test(`${screen.name}: the title bar drags only where there's nothing to click`, async ({ page }) => {
@@ -127,4 +128,30 @@ test.describe('Mac window', () => {
 			expect(covered.map((c) => c.name)).toEqual([])
 		})
 	}
+})
+
+// Full screen, the window has no traffic lights and no title bar to drag: the
+// bar keeps no room on the left, and the page asks for no drag strips.
+test.describe('Mac window, full screen', () => {
+	test.use({ viewport: { width: 1512, height: 982 }, screen: { width: 1512, height: 982 } })
+
+	test('the bar starts at the edge and nothing drags', async ({ page }) => {
+		await page.addInitScript(() => {
+			new MutationObserver(() => {
+				if (document.documentElement) document.documentElement.dataset.window = 'mac'
+			}).observe(document, { childList: true, subtree: true })
+		})
+		const posts: string[] = []
+		await page.route('**/__titlebar', async (route) => {
+			posts.push(route.request().postData() ?? '')
+			await route.fulfill({ status: 204 })
+		})
+		await page.goto('/')
+		await page.evaluate(() => document.fonts.ready)
+		await page.evaluate(() => dispatchEvent(new Event('resize')))
+		await page.waitForTimeout(400)
+		await expect(page.locator('html')).toHaveAttribute('data-fullscreen', '')
+		expect(await page.locator('.topbar .brand').evaluate((el) => el.getBoundingClientRect().left)).toBeLessThan(40)
+		expect(posts).toEqual([])
+	})
 })
