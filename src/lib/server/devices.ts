@@ -41,6 +41,8 @@ const ARRIVE = 60 * 1000
 // How long a joining device waits to be let in, while the other device's
 // user decides.
 const LET_IN = 3 * 60 * 1000
+// How often a joining device looks for the other one again while it waits.
+const REFIND = 3000
 
 const namePath = (key: string) => `/devices/${key}.json`
 
@@ -61,6 +63,8 @@ export default class Devices {
 	_member: any = null
 	_expiry: ReturnType<typeof setTimeout> | null = null
 	_topic: Uint8Array | null = null
+	// The swarm's search for the library's other devices, while sharing.
+	_discovery: any = null
 	_onupdate: () => void
 
 	// How long a join waits to be let in.
@@ -121,6 +125,10 @@ export default class Devices {
 				await this._rename(asked.writer, asked.name)
 				candidate.confirm({ key, additional })
 				this._share()
+				console.log('[devices] let in', asked.name)
+				// The new device looks for this one as soon as it has the answer,
+				// maybe before this one's announced: look again a few times.
+				for (const ms of [3000, 10000, 30000]) setTimeout(() => this._refind(), ms)
 				// Once the answer is on its way: it goes out after this returns.
 				setTimeout(() => this.close(), 2000)
 			}
@@ -187,10 +195,13 @@ export default class Devices {
 			this._unshare()
 			const old = await this.app._switch(next.name, b4a.from(answer.key, 'hex'), answer.encryption)
 			this._share()
+			console.log('[devices] let in; waiting for the library')
 			this.joining = 'arriving'
 			await this._arrived()
+			console.log('[devices] library arrived; adding this device’s books')
 			this.joining = 'copying'
 			await this.app._adopt(old)
+			console.log('[devices] joined')
 		} finally {
 			this.joining = null
 		}
@@ -240,13 +251,43 @@ export default class Devices {
 	// fails ("Not writable"), as a join with books of its own did.
 	async _arrived(): Promise<void> {
 		const end = Date.now() + ARRIVE
-		while ((await (this.db as any).getFormatVersion()) === 0 || !this.db.writable) {
-			const left = end - Date.now()
-			if (left <= 0) throw new Error('NOT_ARRIVED')
-			// An update can wait on a peer that's gone: never past the deadline.
-			await Promise.race([this.db.update(), sleep(Math.min(left, 1000))])
+		let refound = Date.now()
+		while (!(await this._before(end, this._ready()))) {
+			if (Date.now() - refound > REFIND) {
+				// Not found each other yet: the other device may have announced
+				// after this one last looked.
+				refound = Date.now()
+				this._refind()
+			}
+			await this._before(end, this.db.update())
 			await sleep(100)
 		}
+	}
+
+	// Whether the library has arrived and this device may write to it. Either
+	// can wait on the other device: reading the first op asks it for a block.
+	async _ready(): Promise<boolean> {
+		return (await (this.db as any).getFormatVersion()) !== 0 && this.db.writable
+	}
+
+	// What `step` gives, unless `end` comes first: then NOT_ARRIVED.
+	async _before<T>(end: number, step: Promise<T>): Promise<T> {
+		let timer: ReturnType<typeof setTimeout> | null = null
+		const late = new Promise<never>((resolve, reject) => {
+			timer = setTimeout(() => reject(new Error('NOT_ARRIVED')), Math.max(0, end - Date.now()))
+		})
+		step.catch(noop)
+		try {
+			return await Promise.race([step, late])
+		} finally {
+			clearTimeout(timer!)
+		}
+	}
+
+	// Look for the library's other devices again now, rather than at the
+	// swarm's next refresh, minutes away.
+	_refind(): void {
+		if (this._discovery !== null) this._discovery.refresh({ server: true, client: true }).catch(noop)
 	}
 
 	async _name(key: string): Promise<string> {
@@ -286,7 +327,7 @@ export default class Devices {
 		if (this._topic !== null && b4a.equals(this._topic, topic)) return
 		this._unshare()
 		this._topic = topic
-		this._swarm().join(topic)
+		this._discovery = this._swarm().join(topic)
 		this.db.auto.on('update', this._onupdate)
 		this._download()
 	}
@@ -295,6 +336,7 @@ export default class Devices {
 		if (this._topic === null) return
 		this.swarm.leave(this._topic)
 		this._topic = null
+		this._discovery = null
 		this.db.auto.off('update', this._onupdate)
 	}
 

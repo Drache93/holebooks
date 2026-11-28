@@ -204,3 +204,24 @@ test('a code stops working when closed', async () => {
 	expect(phone.devices.code).toBe(null)
 	await phone.close()
 })
+
+test('an edit on one device moves the other’s version on, so its open pages load again', { timeout: 60_000 }, async () => {
+	const { GET } = await import('../../src/routes/api/changes/+server.ts')
+	const { load } = await import('../../src/routes/+page.server.ts')
+	const phone = await device()
+	const laptop = await device()
+	await link(phone, laptop)
+
+	// What the laptop's open shelf asks every so often.
+	const version = async () => (await (await GET({ locals: { app: laptop } } as never)).json()).version
+	const shelf = async () => (await load({ locals: { app: laptop }, url: new URL('http://holebooks.test/') } as never)) as { planned: { title: string }[] }
+	const before = await version()
+	expect(await version(), 'no change, same version').toBe(before)
+
+	await books.createBook(phone.db!, { ...BOOK, title: 'From the phone' })
+	await eventually(async () => (await version()) !== before)
+	expect((await shelf()).planned.map((b) => b.title)).toContain('From the phone')
+
+	await laptop.close()
+	await phone.close()
+})

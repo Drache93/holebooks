@@ -144,6 +144,13 @@ export default class HolebooksApp extends ReadyResource {
 		clearTimeout(timer)
 	}
 
+	// The library's version, changed by any write to it, from this device or
+	// another: which drive is open, and how long its view is.
+	get version(): string {
+		const head = this.db!.version as { key: Uint8Array; length: number }
+		return b4a.toString(head.key, 'hex') + ':' + head.length
+	}
+
 	async _findMissingCovers(retry: boolean): Promise<CoverSearch> {
 		const now = Date.now()
 		const saved = await this._local.getUserData('cover-lookups')
