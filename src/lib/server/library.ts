@@ -1,6 +1,16 @@
 import type { DB } from '$lib/server/app'
 import type { Book } from '$lib/types'
-import { getAllBooks, getCoverImage, cacheCoverImage } from '$lib/server/books'
+import {
+	getAllBooks,
+	getBook,
+	getCoverImage,
+	cacheCoverImage,
+	putBook,
+	putCover,
+	updateBook,
+	deleteBook
+} from '$lib/server/books'
+import b4a from 'b4a'
 import { libraryFile, planImport, type ExportedBook, type LibraryFile } from '$lib/library'
 
 export interface ImportResult {
@@ -38,18 +48,16 @@ export async function importLibrary(
 	for (const book of [...plan.creates, ...plan.updates]) {
 		const { cover, ...fields } = book
 		const row: Book = { ...fields, id: fields.id || crypto.randomUUID() }
-		await db.insert('@holebooks/books', row)
+		// A book already on the shelf is patched, never written whole, so a change
+		// another device made to a field the file doesn't set survives.
+		if (await getBook(db, row.id)) await updateBook(db, row.id, row)
+		else await putBook(db, row)
 		if (cover) {
-			await db.insert('@holebooks/covers', {
-				id: row.id,
-				data: Buffer.from(cover.data, 'base64'),
-				contentType: cover.contentType
-			})
-		} else if (row.coverUrl && !(await db.get('@holebooks/covers', { id: row.id }))) {
+			await putCover(db, row.id, b4a.from(cover.data, 'base64'), cover.contentType)
+		} else if (row.coverUrl && !(await getCoverImage(db, row.id))) {
 			toFetch.push(row)
 		}
 	}
-	await db.flush()
 
 	// Covers named by URL are fetched after the import returns, as adding a book does.
 	Promise.all(toFetch.map((b) => cacheCoverImage(db, b.id, b.coverUrl!))).catch(console.error)
@@ -58,9 +66,5 @@ export async function importLibrary(
 }
 
 async function clearLibrary(db: DB): Promise<void> {
-	for (const book of await getAllBooks(db)) {
-		await db.delete('@holebooks/books', { id: book.id })
-		await db.delete('@holebooks/covers', { id: book.id })
-	}
-	await db.flush()
+	for (const book of await getAllBooks(db)) await deleteBook(db, book.id)
 }

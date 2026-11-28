@@ -324,6 +324,8 @@
         {/if}
         <p class="library-foot">
             <a href="/library" class="library-link">Back up or restore your library</a>
+            <span aria-hidden="true">·</span>
+            <a href="/devices" class="devices-link">Share your library with your other devices</a>
         </p>
     </main>
 
@@ -541,15 +543,21 @@
 
     .library-foot {
         margin-top: 56px;
-        text-align: center;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px 10px;
+        color: var(--text-3);
     }
-    .library-link {
+    .library-link,
+    .devices-link {
         font-size: 0.85rem;
         color: var(--text-2);
         text-decoration: underline;
         text-underline-offset: 3px;
     }
-    .library-link:hover {
+    .library-link:hover,
+    .devices-link:hover {
         color: var(--accent);
     }
 

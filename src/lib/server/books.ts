@@ -1,24 +1,66 @@
-import type { Book, BookStatus, YearStats } from '../types.ts'
+import b4a from 'b4a'
+import type { Book, YearStats } from '../types.ts'
+import type { Entry } from 'beedrive'
 import type { DB } from './app.ts'
 import { outboundFetch } from './fetch.ts'
+
+// The library is a beedrive of files, so it can be mirrored to a folder as is:
+//
+//   /books/<id>.json   one book, an inline JSON file
+//   /covers/<id>       its cover image, content type in the entry's metadata
+//
+// A book is written whole only when it's created. Every change after that is
+// a patch of the fields it sets, which beedrive applies in its own order, so
+// two devices changing different fields of one book both keep their change.
+// A whole-file put over a book another device changed would leave a
+// conflicted copy instead.
+
+// A change to a book: a value sets the field, null clears it, and undefined
+// (or a field left out) leaves it alone.
+export type BookPatch = { [K in keyof Book]?: Book[K] | null }
+
+// How long to wait for a cover's bytes from another device.
+const COVER_WAIT = 3000
+
+const bookPath = (id: string) => `/books/${id}.json`
+const coverPath = (id: string) => `/covers/${id}`
 
 export async function cacheCoverImage(db: DB, bookId: string, coverUrl: string): Promise<void> {
 	try {
 		const res = await outboundFetch(coverUrl, { headers: { 'User-Agent': 'Holebooks/1.0' } })
 		if (!res.ok) return
 		const contentType = res.headers.get('content-type') ?? 'image/jpeg'
-		const data = Buffer.from(await res.arrayBuffer())
-		await db.insert('@holebooks/covers', { id: bookId, data, contentType })
-		await db.flush()
+		await putCover(db, bookId, b4a.from(await res.arrayBuffer()), contentType)
 	} catch {
 		// best-effort
 	}
 }
 
-export async function getCoverImage(db: DB, bookId: string): Promise<{ data: Buffer; contentType: string } | null> {
-	const raw = await db.get('@holebooks/covers', { id: bookId })
-	if (!raw) return null
-	return { data: Buffer.from(raw.data as Uint8Array), contentType: raw.contentType as string }
+export async function putCover(
+	db: DB,
+	bookId: string,
+	data: Uint8Array,
+	contentType = 'image/jpeg'
+): Promise<void> {
+	await db.put(coverPath(bookId), data, { metadata: { contentType } })
+}
+
+// Null when there's no cover, or its bytes are on a device that isn't
+// reachable yet.
+export async function getCoverImage(
+	db: DB,
+	bookId: string
+): Promise<{ data: Buffer; contentType: string } | null> {
+	const entry = await db.entry(coverPath(bookId))
+	if (!entry) return null
+	let data: Uint8Array | null
+	try {
+		data = await db.get(entry as never, { timeout: COVER_WAIT } as never)
+	} catch {
+		return null
+	}
+	if (!data) return null
+	return { data: b4a.from(data) as Buffer, contentType: entry.value.metadata?.contentType ?? 'image/jpeg' }
 }
 
 const SEED_BOOKS: Book[] = [
@@ -128,80 +170,77 @@ const SEED_BOOKS: Book[] = [
 ]
 
 function toBook(raw: Record<string, unknown>): Book {
-	return {
-		id: raw.id as string,
-		title: raw.title as string,
-		author: raw.author as string,
-		status: raw.status as BookStatus,
-		progress: raw.progress as number,
-		// HyperDB reads an absent number back as 0, and stores 0 as absent.
-		pagesRead: (raw.pagesRead as number) || undefined,
-		totalPages: (raw.totalPages as number) || undefined,
-		dateAdded: raw.dateAdded as string,
-		dateRead: (raw.dateRead as string) ?? undefined,
-		genre: (raw.genre as string) ?? undefined,
-		rating: (raw.rating as number) || undefined,
-		notes: (raw.notes as string) ?? undefined,
-		isbn: (raw.isbn as string) ?? undefined,
-		coverUrl: (raw.coverUrl as string) ?? undefined,
-		dateStarted: (raw.dateStarted as string) ?? undefined
-	}
+	return raw as unknown as Book
+}
+
+function parse(data: Uint8Array): Book {
+	return toBook(JSON.parse(b4a.toString(data)))
+}
+
+// Only the fields that are set, so a file holds what the book has.
+function fields(book: Book | BookPatch): Record<string, unknown> {
+	return Object.fromEntries(Object.entries(book).filter(([, v]) => v !== undefined && v !== null))
 }
 
 export async function migrateCoverImages(db: DB): Promise<void> {
-	const raws = await db.find('@holebooks/books', { gte: {}, lte: {} }).toArray()
-	for (const raw of raws) {
-		if (!raw.coverUrl) continue
-		const existing = await db.get('@holebooks/covers', { id: raw.id })
-		if (existing) continue
-		await cacheCoverImage(db, raw.id as string, raw.coverUrl as string)
+	for (const book of await getAllBooks(db)) {
+		if (!book.coverUrl) continue
+		if (await db.exists(coverPath(book.id))) continue
+		await cacheCoverImage(db, book.id, book.coverUrl)
 	}
 }
 
 export async function seedIfEmpty(db: DB): Promise<void> {
-	const existing = await db.find('@holebooks/books', { gte: {}, lte: {} }).toArray()
-	if (existing.length > 0) return
-	for (const book of SEED_BOOKS) {
-		await db.insert('@holebooks/books', book)
-	}
-	await db.flush()
+	if ((await getAllBooks(db)).length > 0) return
+	const batch = db.batch()
+	for (const book of SEED_BOOKS) await batch.put(bookPath(book.id), json(book), { inline: 'json' })
+	await batch.flush()
+}
+
+function json(book: Book): Uint8Array {
+	return b4a.from(JSON.stringify(fields(book)))
 }
 
 export async function getAllBooks(db: DB): Promise<Book[]> {
-	const raws = await db.find('@holebooks/books', { gte: {}, lte: {} }).toArray()
-	return raws.map(toBook)
+	const books: Book[] = []
+	for await (const entry of db.list('/books', { recursive: false }) as AsyncIterable<Entry>) {
+		if (!entry.key.endsWith('.json') || !entry.value.inline) continue
+		books.push(parse(entry.value.inline.data))
+	}
+	return books
 }
 
 export async function getBook(db: DB, id: string): Promise<Book | null> {
-	const raw = await db.get('@holebooks/books', { id })
-	return raw ? toBook(raw) : null
+	const data = await db.get(bookPath(id))
+	return data ? parse(data) : null
+}
+
+// Write a book whole: for a new book, or one copied in from elsewhere.
+export async function putBook(db: DB, book: Book): Promise<void> {
+	await db.put(bookPath(book.id), json(book), { inline: 'json' })
 }
 
 export async function createBook(db: DB, data: Omit<Book, 'id' | 'dateAdded'>): Promise<Book> {
 	const id = crypto.randomUUID()
 	const book: Book = { ...data, id, dateAdded: new Date().toISOString().slice(0, 10) }
-	await db.insert('@holebooks/books', book)
-	await db.flush()
+	await putBook(db, book)
 	if (book.coverUrl) await cacheCoverImage(db, id, book.coverUrl)
-	return book
+	return (await getBook(db, id))!
 }
 
-export async function updateBook(db: DB, id: string, patch: Partial<Book>): Promise<Book | null> {
-	const existing = await db.get('@holebooks/books', { id })
-	if (!existing) return null
-	// HyperDB has no update() — use insert() which acts as upsert.
-	// Strip undefined values and merge with existing to preserve all required fields.
-	const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))
-	await db.insert('@holebooks/books', { ...existing, ...clean })
-	await db.flush()
-	return toBook({ ...existing, ...clean })
+export async function updateBook(db: DB, id: string, patch: BookPatch): Promise<Book | null> {
+	if (!(await db.exists(bookPath(id)))) return null
+	const edits = Object.entries(patch)
+		.filter(([k, v]) => v !== undefined && k !== 'id')
+		.map(([k, v]) => ({ path: '/' + k, set: v as unknown }))
+	if (edits.length > 0) await db.patch(bookPath(id), edits as never)
+	return getBook(db, id)
 }
 
 export async function deleteBook(db: DB, id: string): Promise<boolean> {
-	const existing = await db.get('@holebooks/books', { id })
-	if (!existing) return false
-	await db.delete('@holebooks/books', { id })
-	await db.flush()
+	if (!(await db.exists(bookPath(id)))) return false
+	await db.del(bookPath(id))
+	if (await db.exists(coverPath(id))) await db.del(coverPath(id))
 	return true
 }
 

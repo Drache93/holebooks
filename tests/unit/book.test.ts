@@ -277,10 +277,10 @@ describe('storage failures surface as a 500 with the reason', () => {
 	for (const name of ['startReading', 'stopReading', 'markRead', 'saveNotes', 'setRating', 'editDetails', 'delete', 'updateProgress'] as Action[]) {
 		test(name, async () => {
 			const book = await add()
-			vi.spyOn(ctx.app.db!, 'insert').mockRejectedValue(new Error('disk full'))
-			vi.spyOn(ctx.app.db!, 'delete').mockRejectedValue(new Error('disk full'))
+			vi.spyOn(ctx.app.db!, 'patch').mockRejectedValue(new Error('disk full'))
+			vi.spyOn(ctx.app.db!, 'del').mockRejectedValue(new Error('disk full'))
 			vi.spyOn(console, 'error').mockImplementation(() => {})
-			const res = await act(name, book.id, { rating: 3, title: 't', author: 'a', pagesRead: 1 })
+			const res = await act(name, book.id, { rating: 3, title: 't', author: 'a', pagesRead: 1, notes: 'n' })
 			expect(isActionFailure(res) && res.status).toBe(500)
 			expect(isActionFailure(res) && res.data).toEqual({ message: 'disk full' })
 			vi.restoreAllMocks()

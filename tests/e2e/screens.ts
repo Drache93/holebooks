@@ -45,7 +45,8 @@ export const SCREENS: Screen[] = [
 	},
 	{ name: 'finished book', path: '/book/3' },
 	{ name: 'planned book', path: '/book/6' },
-	{ name: 'book not found', path: '/book/no-such-book' }
+	{ name: 'book not found', path: '/book/no-such-book' },
+	{ name: 'devices', path: '/devices' }
 ]
 
 export const THEMES = ['light', 'dark'] as const

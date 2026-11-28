@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest'
 import { GET as exportFile } from '../../src/routes/api/library/+server.ts'
 import { load, actions } from '../../src/routes/library/+page.server.ts'
-import { createBook, getAllBooks, getCoverImage } from '../../src/lib/server/books.ts'
+import { createBook, getAllBooks, getCoverImage, putCover } from '../../src/lib/server/books.ts'
 import { useApp, form, stubFetch } from './helpers.ts'
 
 const ctx = useApp()
@@ -18,8 +18,7 @@ function importForm(fields: Record<string, string>) {
 describe('export', () => {
 	test('is a download of every book, with its cached cover', async () => {
 		const dune = await createBook(ctx.app.db!, { title: 'Dune', author: 'Frank Herbert', status: 'reading', progress: 10 })
-		await ctx.app.db!.insert('@holebooks/covers', { id: dune.id, data: Buffer.from([1, 2, 3]), contentType: 'image/jpeg' })
-		await ctx.app.db!.flush()
+		await putCover(ctx.app.db!, dune.id, new Uint8Array([1, 2, 3]), 'image/jpeg')
 
 		const { res, file } = await exported()
 		expect(res.headers.get('content-type')).toBe('application/json')
@@ -37,8 +36,7 @@ describe('import', () => {
 
 	test('restores an export, covers included, and updates a book already there', async () => {
 		const dune = await createBook(ctx.app.db!, { title: 'Dune', author: 'Frank Herbert', status: 'planned', progress: 0 })
-		await ctx.app.db!.insert('@holebooks/covers', { id: dune.id, data: Buffer.from([1, 2, 3]), contentType: 'image/jpeg' })
-		await ctx.app.db!.flush()
+		await putCover(ctx.app.db!, dune.id, new Uint8Array([1, 2, 3]), 'image/jpeg')
 		const { file } = await exported()
 		file.books[0].status = 'read'
 		file.books.push({ title: 'Piranesi', author: 'Susanna Clarke', status: 'planned', progress: 0 })
