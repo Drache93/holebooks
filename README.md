@@ -12,7 +12,8 @@ Built with [SvelteKit](https://svelte.dev/docs/kit) on the [Bare](https://github
 - Track reading status: Want to Read, Reading, Read
 - Progress tracking with page counts
 - Star ratings and read dates
-- Book cover art cached locally with HyperDB
+- Book cover art kept on the device
+- One library across your phone and computer: link them with a code, and every device can add and change books
 - Back up and restore: export the whole library (with covers) as one JSON file, and import it on another install. Books already on the shelf are updated, not duplicated
 - Works on macOS and Android
 
@@ -20,7 +21,7 @@ Built with [SvelteKit](https://svelte.dev/docs/kit) on the [Bare](https://github
 
 - **SvelteKit** — UI and routing
 - **sveltekit-adapter-bare** — packages the app for the Bare runtime
-- **HyperDB** — local persistent storage (hyperbee2 backend)
+- **beedrive** — the library as files (`/books/<id>.json`, `/covers/<id>`) in a multi-writer, encrypted drive, linked between devices with blind-pairing
 - **bare-native** — native window and WebView
 - **bare-http1** — local HTTP server
 

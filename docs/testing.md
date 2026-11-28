@@ -16,7 +16,7 @@ Four layers, each catching what the one before can't. All of them run on every p
 
 `tests/store/contract.ts` is what the screens need from storage, written once: books are kept, merged on update, survive the app closing, and covers are fetched once and kept. It talks only to `src/lib/server/books.ts` and to a library opened by `tests/store/open.ts`, and two runners feed it: Vitest (`tests/unit/store.test.ts`) and bare-tap (`tests/bare/store.ts`).
 
-**Moving to beedrive:** reimplement `books.ts` over the drive and change `open.ts` to open one. The cases stay as they are, and say whether the new store still does everything the app relies on, on Node, on Bare and on a phone.
+The library is a beedrive, and the contract passes on it unchanged, plus clearing a field with null and deleting a book's cover. Two more Vitest files cover what one device can't: `tests/unit/devices.test.ts` links two apps by code on a DHT of their own (`hyperdht/testnet`, bound to 127.0.0.1) and checks that books, covers and concurrent edits to different fields of one book reach both; `tests/unit/legacy.test.ts` opens a library written by the HyperDB versions and checks it's carried over once.
 
 ## On a phone
 
