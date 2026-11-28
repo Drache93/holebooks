@@ -49,6 +49,14 @@ describe('import', () => {
 		expect((await getCoverImage(ctx.app.db!, dune.id))?.data).toEqual(Buffer.from([1, 2, 3]))
 	})
 
+	test('a photo cover in the file shows, though the book has no cover address', async () => {
+		const text = JSON.stringify([{ title: 'Bloody Dangerous', author: 'Jack Bryan', cover: { contentType: 'image/jpeg', data: 'AQID' } }])
+		await importForm({ text })
+		const [book] = await getAllBooks(ctx.app.db!)
+		expect(book.coverUrl).toBeUndefined()
+		expect(book.coverVersion).toBeGreaterThan(0)
+	})
+
 	test('replace empties the shelf first', async () => {
 		await createBook(ctx.app.db!, { title: 'Dune', author: 'Frank Herbert', status: 'planned', progress: 0 })
 		const text = JSON.stringify([{ title: 'Piranesi', author: 'Susanna Clarke' }])

@@ -1,5 +1,7 @@
 import type { PageServerLoad, Actions } from './$types'
-import { getBook, updateBook, deleteBook } from '$lib/server/books'
+import { getBook, updateBook, deleteBook, setCover } from '$lib/server/books'
+import { imageType } from '$lib/server/image'
+import b4a from 'b4a'
 import { error, fail } from '@sveltejs/kit'
 
 export const load: PageServerLoad = async ({ params, locals }) => {
@@ -11,6 +13,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 // A patch where null removes the field.
 type Patch = Parameters<typeof updateBook>[2]
+
+// The page shrinks a photo before sending it, so this only stops a mistake.
+const MAX_COVER = 15 * 1024 * 1024
 
 function today() {
 	return new Date().toISOString().slice(0, 10)
@@ -149,6 +154,33 @@ export const actions: Actions = {
 			return { ok: true }
 		} catch (err: unknown) {
 			console.error('[editDetails]', err)
+			return fail(500, { message: err instanceof Error ? err.message : 'Server error' })
+		}
+	},
+
+	setCover: async ({ params, request, locals }) => {
+		let bytes: Uint8Array
+		try {
+			// Not `instanceof File`: Bare has no File global.
+			const photo = (await request.formData()).get('cover')
+			if (photo === null || typeof photo === 'string' || !photo.size)
+				return fail(400, { message: 'Choose a photo for the cover' })
+			if (photo.size > MAX_COVER)
+				return fail(400, { message: 'That photo is too big. Use one under 15 MB' })
+			bytes = b4a.from(await photo.arrayBuffer())
+		} catch (err: unknown) {
+			console.error('[setCover]', err)
+			return fail(400, { message: 'Couldn’t read that photo' })
+		}
+		const type = imageType(bytes)
+		if (!type)
+			return fail(400, { message: 'That isn’t a photo the app can show. Use a JPEG, PNG or WebP' })
+		try {
+			const book = await setCover(locals.app!.db!, params.id, bytes, type)
+			if (!book) return fail(404, { message: 'Not found' })
+			return { ok: true }
+		} catch (err: unknown) {
+			console.error('[setCover]', err)
 			return fail(500, { message: err instanceof Error ? err.message : 'Server error' })
 		}
 	},

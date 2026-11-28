@@ -4,6 +4,8 @@
     import { untrack } from "svelte";
     import type { PageProps } from "./$types";
     import BookCover from "$lib/BookCover.svelte";
+    import { coverImage } from "$lib/image";
+    import type { SubmitFunction } from "@sveltejs/kit";
 
     let { data }: PageProps = $props();
 
@@ -52,6 +54,9 @@
     let finishDate = $state(new Date().toISOString().slice(0, 10));
     let showDatePicker = $state(false);
     let actionError = $state<string | null>(null);
+    let coverForm = $state<HTMLFormElement>();
+    let coverSaving = $state(false);
+    const hasCover = $derived(!!(book.coverUrl || book.coverVersion));
 
     $effect(() => {
         pagesInput = String(book.pagesRead ?? 0);
@@ -91,6 +96,26 @@
                 onSuccess?.();
             };
     }
+
+    // Sends the chosen photo made small, since a phone's photo is megabytes
+    // and every synced device keeps a copy.
+    const coverEnhance: SubmitFunction = async ({ formData, cancel }) => {
+        const photo = formData.get("cover");
+        if (!(photo instanceof Blob) || !photo.size) return cancel();
+        coverSaving = true;
+        formData.set("cover", await coverImage(photo), "cover");
+        return async ({ result, update }) => {
+            coverSaving = false;
+            if (result.type === "failure" || result.type === "error") {
+                showError(
+                    (result.type === "failure" && result.data?.message) ||
+                        "Couldn’t save the cover, try again",
+                );
+                return;
+            }
+            await update({ reset: true });
+        };
+    };
 
     async function saveRating(stars: number) {
         pendingRating = stars;
@@ -180,16 +205,63 @@
     <!-- ── Hero ── -->
     <div class="hero">
         <div class="hero-inner">
-            <div class="cover-box" style="background:{color.bg}">
-                <BookCover
-                    title={book.title}
-                    {color}
-                    coverUrl={book.coverUrl}
-                    bookId={book.id}
-                />
-                {#if book.status === "read"}
-                    <span class="cover-check">✓</span>
-                {/if}
+            <div class="cover-col">
+                <div class="cover-box" style="background:{color.bg}">
+                    <BookCover
+                        title={book.title}
+                        {color}
+                        coverUrl={book.coverUrl}
+                        coverVersion={book.coverVersion}
+                        bookId={book.id}
+                    />
+                    {#if book.status === "read"}
+                        <span class="cover-check">✓</span>
+                    {/if}
+                    {#if coverSaving}
+                        <span class="cover-saving" role="status">Saving…</span>
+                    {/if}
+                </div>
+                <form
+                    bind:this={coverForm}
+                    method="POST"
+                    action="?/setCover"
+                    enctype="multipart/form-data"
+                    class="cover-form"
+                    use:enhance={coverEnhance}
+                >
+                    <label class="cover-change" class:busy={coverSaving}>
+                        <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M2.5 5.5h2l1.2-2h4.6l1.2 2h2v7.5h-11z"
+                                stroke="currentColor"
+                                stroke-width="1.4"
+                                stroke-linejoin="round"
+                            />
+                            <circle
+                                cx="8"
+                                cy="9"
+                                r="2.3"
+                                stroke="currentColor"
+                                stroke-width="1.4"
+                            />
+                        </svg>
+                        {hasCover ? "Change cover" : "Add cover"}
+                        <input
+                            type="file"
+                            name="cover"
+                            accept="image/*"
+                            class="visually-hidden"
+                            disabled={coverSaving}
+                            onchange={() => coverForm?.requestSubmit()}
+                        />
+                    </label>
+                </form>
             </div>
             <div class="hero-meta">
                 <h1 class="hero-title">{book.title}</h1>
@@ -732,6 +804,72 @@
             width: 130px;
             height: 195px;
         }
+    }
+
+    .cover-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+    }
+
+    .cover-form {
+        margin: 0;
+    }
+
+    /* On the hero, which is dark in both themes. */
+    .cover-change {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 32px;
+        padding: 6px 12px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.08);
+        color: rgba(255, 255, 255, 0.85);
+        font-size: 0.75rem;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+            background 0.15s,
+            border-color 0.15s;
+    }
+    .cover-change:hover {
+        background: rgba(255, 255, 255, 0.14);
+        border-color: rgba(255, 255, 255, 0.34);
+    }
+    .cover-change:focus-within {
+        outline: 2px solid var(--accent-2);
+        outline-offset: 2px;
+    }
+    .cover-change.busy {
+        opacity: 0.6;
+        pointer-events: none;
+    }
+
+    .cover-saving {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.55);
+        color: #fff;
+        font-size: 0.8rem;
+        font-weight: 600;
+        z-index: 3;
+    }
+
+    .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
     }
 
     .cover-check {

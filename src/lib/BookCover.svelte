@@ -4,16 +4,29 @@
 		color: { bg: string; accent: string; text: string }
 		small?: boolean
 		coverUrl?: string
+		coverVersion?: number
 		bookId?: string
 	}
 
-	let { title, color, small = false, coverUrl, bookId }: Props = $props()
+	let { title, color, small = false, coverUrl, coverVersion, bookId }: Props = $props()
 
 	// No cover known: the initials, without asking anyone. Otherwise the copy
-	// kept on the device first, then the original address.
-	let apiMissed = $state(false)
-	let failed = $state(false)
-	const none = $derived(!coverUrl || failed)
+	// kept on the device first, then the original address. A chosen photo has
+	// only the kept copy, and its version in the address, so a new photo isn't
+	// hidden behind the old one the web view cached.
+	const tries = $derived(
+		[
+			bookId && (coverUrl || coverVersion)
+				? `/api/books/${bookId}/cover${coverVersion ? `?v=${coverVersion}` : ''}`
+				: undefined,
+			coverUrl
+		].filter((t): t is string => !!t)
+	)
+	// Addresses that failed to load. A new version is a new address, so it
+	// gets its own try.
+	let missed = $state<string[]>([])
+	const src = $derived(tries.find((t) => !missed.includes(t)))
+	const none = $derived(!src)
 
 	function initials(t: string) {
 		return t
@@ -24,11 +37,8 @@
 			.join('')
 	}
 
-	const src = $derived(bookId && !apiMissed ? `/api/books/${bookId}/cover` : coverUrl)
-
 	function handleError() {
-		if (bookId && !apiMissed) apiMissed = true
-		else failed = true
+		if (src) missed = [...missed, src]
 	}
 </script>
 

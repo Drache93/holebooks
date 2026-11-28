@@ -45,6 +45,20 @@ export async function putCover(
 	await db.put(coverPath(bookId), data, { metadata: { contentType } })
 }
 
+// A cover photo chosen for a book, replacing any it had. The book notes when,
+// which changes the cover's address, so pages show the new one at once
+// rather than the old one they cached. Null if there's no such book.
+export async function setCover(
+	db: DB,
+	bookId: string,
+	data: Uint8Array,
+	contentType: string
+): Promise<Book | null> {
+	if (!(await db.exists(bookPath(bookId)))) return null
+	await putCover(db, bookId, data, contentType)
+	return updateBook(db, bookId, { coverVersion: Date.now() })
+}
+
 // Null when there's no cover, or its bytes are on a device that isn't
 // reachable yet.
 export async function getCoverImage(

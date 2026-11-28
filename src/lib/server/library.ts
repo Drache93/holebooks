@@ -48,6 +48,8 @@ export async function importLibrary(
 	for (const book of [...plan.creates, ...plan.updates]) {
 		const { cover, ...fields } = book
 		const row: Book = { ...fields, id: fields.id || crypto.randomUUID() }
+		// A cover in the file may be a photo with no address of its own.
+		if (cover) row.coverVersion ??= Date.now()
 		// A book already on the shelf is patched, never written whole, so a change
 		// another device made to a field the file doesn't set survives.
 		if (await getBook(db, row.id)) await updateBook(db, row.id, row)
