@@ -375,13 +375,6 @@
         margin-bottom: 10px;
     }
 
-    .goal-year {
-        font-size: 0.78rem;
-        font-weight: 600;
-        color: var(--text-4);
-        letter-spacing: 0.04em;
-        font-variant-numeric: tabular-nums;
-    }
 
     /* Goal progress row */
     .goal-row {
@@ -656,6 +649,7 @@
         color: var(--text);
         display: -webkit-box;
         -webkit-line-clamp: 3;
+        line-clamp: 3;
         -webkit-box-orient: vertical;
         overflow: hidden;
     }
@@ -808,6 +802,7 @@
         color: var(--text);
         display: -webkit-box;
         -webkit-line-clamp: 2;
+        line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
     }

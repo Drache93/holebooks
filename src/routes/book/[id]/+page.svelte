@@ -937,43 +937,10 @@
         cursor: default;
     }
 
-    .manual-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding-top: 14px;
-        border-top: 1px solid var(--border);
-    }
 
-    .manual-label {
-        font-size: 0.76rem;
-        color: var(--text-4);
-        flex-shrink: 0;
-    }
 
-    .num-input {
-        width: 80px;
-        padding: 7px 10px;
-        border: 1px solid var(--border);
-        border-radius: var(--r-xs);
-        background: var(--surface-2);
-        color: var(--text);
-        font-size: 0.9rem;
-        text-align: right;
-        outline: none;
-        transition: border-color 0.15s;
-    }
 
-    .num-input:focus {
-        border-color: var(--accent);
-        box-shadow: 0 0 0 3px var(--accent-dim);
-    }
 
-    .num-suffix {
-        font-size: 0.8rem;
-        color: var(--text-4);
-        flex-shrink: 0;
-    }
 
     /* ── Stars ── */
     .stars-row {
