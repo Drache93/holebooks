@@ -14,11 +14,16 @@ echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force -n smoke
 nohup emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
   -accel on > out/emulator.txt 2>&1 &
 
-adb wait-for-device
+# Polls rather than adb wait-for-device, which waits forever if the emulator
+# never starts.
 i=0
 until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do
   i=$((i + 1))
-  if [ $i -gt 300 ]; then echo "The emulator didn't boot in 10 minutes"; tail -50 out/emulator.txt; exit 1; fi
+  if [ $i -gt 300 ]; then
+    echo "The emulator didn't boot in 10 minutes"
+    tail -80 out/emulator.txt
+    exit 1
+  fi
   sleep 2
 done
 adb shell input keyevent 82
