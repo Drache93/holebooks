@@ -45,7 +45,7 @@ function act(name: Action, locals: App.Locals, fields: Record<string, string> = 
 }
 
 async function page(locals: App.Locals) {
-	return (await load({ locals } as never)) as { devices: { name: string; self: boolean }[]; code: string | null }
+	return (await load({ locals } as never)) as { devices: { name: string; self: boolean }[]; code: string | null; asking: { name: string } | null }
 }
 
 test('lists this device, and renames it', async () => {
@@ -63,7 +63,12 @@ test('shows a code until done, then links a device that types it', { timeout: 60
 
 	const { code } = await act('open', phone, { name: 'Phone' })
 	expect((await page(phone)).code).toBe(code)
-	expect(await act('join', laptop, { code, name: 'Laptop' })).toEqual({ joined: true })
+	const joined = act('join', laptop, { code, name: 'Laptop' })
+	// The phone's page asks, and its user allows.
+	while ((await page(phone)).asking === null) await new Promise((r) => setTimeout(r, 100))
+	expect((await page(phone)).asking).toEqual({ name: 'Laptop' })
+	expect(await act('allow', phone)).toEqual({ allowed: true })
+	expect(await joined).toEqual({ joined: true })
 	expect((await page(laptop)).devices.map((d) => d.name).sort()).toEqual(['Laptop', 'Phone'])
 
 	const other = (await apps[0].devices.list()).find((d) => !d.self)!
@@ -81,6 +86,11 @@ test('refuses what isn’t a code, and says why a join or removal failed', async
 
 	const typo = await act('join', laptop, { code: 'nope', name: 'Laptop' })
 	expect(isActionFailure(typo) && typo.status).toBe(400)
+
+	vi.spyOn(apps[0].devices, 'join').mockRejectedValueOnce(new Error('NOT_LET_IN'))
+	const kept = await act('join', laptop, { code: 'abcde-fghjk' })
+	expect(isActionFailure(kept) && kept.status).toBe(403)
+	expect(JSON.stringify(kept)).toMatch('didn’t let this one in')
 
 	vi.spyOn(apps[0].devices, 'join').mockRejectedValue(new Error('unreachable'))
 	const lost = await act('join', laptop, { code: 'abcde-fghjk' })

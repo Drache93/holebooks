@@ -4,7 +4,7 @@ import { fail } from '@sveltejs/kit'
 export const load: PageServerLoad = async ({ locals }) => {
 	await locals.app?.ready()
 	const devices = locals.app!.devices
-	return { devices: await devices.list(), code: devices.code }
+	return { devices: await devices.list(), code: devices.code, asking: devices.asking }
 }
 
 function nameOf(data: FormData): string {
@@ -39,8 +39,22 @@ export const actions: Actions = {
 			return { joined: true }
 		} catch (err: unknown) {
 			console.error('[devices.join]', err)
+			if ((err as Error).message === 'NOT_LET_IN') {
+				return fail(403, { message: 'The other device didn’t let this one in. Show a new code there and try again.' })
+			}
 			return fail(500, { message: 'Couldn’t reach the other device. Is it showing the code?' })
 		}
+	},
+
+	// Let in, or keep out, the device that typed the code shown here.
+	allow: async ({ locals }) => {
+		locals.app!.devices.allow()
+		return { allowed: true }
+	},
+
+	deny: async ({ locals }) => {
+		locals.app!.devices.deny()
+		return { denied: true }
 	},
 
 	rename: async ({ request, locals }) => {

@@ -44,7 +44,12 @@ async function eventually(check: () => Promise<boolean>, ms = 15_000): Promise<v
 async function link(phone: HolebooksApp, laptop: HolebooksApp): Promise<void> {
 	const code = await phone.devices.open('Phone')
 	await phone.devices.announced()
-	expect(await laptop.devices.join(code.toUpperCase(), 'Laptop')).toBe(true)
+	const joined = laptop.devices.join(code.toUpperCase(), 'Laptop')
+	// The phone's user is asked first, and allows it.
+	await eventually(async () => phone.devices.asking !== null)
+	expect(phone.devices.asking).toEqual({ name: 'Laptop' })
+	phone.devices.allow()
+	expect(await joined).toBe(true)
 }
 
 const BOOK = { title: 'Middlemarch', author: 'George Eliot', status: 'planned' as const, progress: 0 }
@@ -139,6 +144,28 @@ test('a device with a library of its own joins one with many books, and nothing 
 	const count = async (app: HolebooksApp) => (await books.getAllBooks(app.db!)).length
 	await eventually(async () => (await count(phone)) === 9 + 20 + 17)
 	await eventually(async () => (await count(laptop)) === 9 + 20 + 17)
+
+	await laptop.close()
+	await phone.close()
+})
+
+test('a device the user denies is kept out, and gets nothing', { timeout: 60_000 }, async () => {
+	const phone = await device()
+	const laptop = await device()
+	await books.createBook(phone.db!, BOOK)
+	laptop.devices.letIn = 5000
+
+	const code = await phone.devices.open('Phone')
+	await phone.devices.announced()
+	const joined = laptop.devices.join(code, 'Laptop')
+	await eventually(async () => phone.devices.asking !== null)
+	phone.devices.deny()
+	expect(phone.devices.asking).toBe(null)
+	await eventually(async () => phone.devices.code === null)
+
+	await expect(joined).rejects.toThrow('NOT_LET_IN')
+	expect(await phone.devices.list()).toHaveLength(1)
+	expect(await books.getAllBooks(laptop.db!), 'the laptop keeps its own library').toEqual([])
 
 	await laptop.close()
 	await phone.close()

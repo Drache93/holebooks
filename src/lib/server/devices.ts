@@ -7,8 +7,10 @@
 //   request: the joining device's name, and the key its writer will have
 //   answer:  the drive's key and block encryption key, signed with the invite
 //
-// The device showing the code adds the writer before it answers, so the new
-// device can write as soon as it opens the drive. Once a library has more
+// The device showing the code asks its user first ("Laptop wants to join"),
+// and only on Allow adds the writer and answers, so the new device can write
+// as soon as it opens the drive. Deny, or no answer while the code is open,
+// sends nothing: the keys never leave. Once a library has more
 // than one device, every device joins a swarm on the drive's discovery key and
 // replicates its Corestore there. Everything in it is block encrypted, so a
 // peer without the key sees only ciphertext.
@@ -36,6 +38,9 @@ const REQUEST_MAX = 1024
 const NAME_MAX = 40
 // How long a joining device waits for the library to arrive.
 const ARRIVE = 60 * 1000
+// How long a joining device waits to be let in, while the other device's
+// user decides.
+const LET_IN = 3 * 60 * 1000
 
 const namePath = (key: string) => `/devices/${key}.json`
 
@@ -46,13 +51,20 @@ export default class Devices {
 	pairing: any = null
 	// The code on show, while one is.
 	code: string | null = null
+	// A device that typed the code, waiting for this device's user to allow it.
+	asking: { name: string } | null = null
+	_decide: ((allowed: boolean) => void) | null = null
 	_member: any = null
 	_expiry: ReturnType<typeof setTimeout> | null = null
 	_topic: Uint8Array | null = null
 	_onupdate: () => void
 
-	constructor(app: HolebooksApp, opts: { swarm?: object } = {}) {
+	// How long a join waits to be let in.
+	letIn: number
+
+	constructor(app: HolebooksApp, opts: { swarm?: object; letIn?: number } = {}) {
 		this.app = app
+		this.letIn = opts.letIn ?? LET_IN
 		this.swarmOptions = opts.swarm ?? {}
 		this._onupdate = () => this._download()
 	}
@@ -97,6 +109,9 @@ export default class Devices {
 				candidate.open(publicKey)
 				const asked = request(candidate.userData)
 				if (asked === null) return candidate.deny()
+				// Denied: nothing is sent back, and the code closes. (A denial
+				// would throw inside blind-pairing on the other device.)
+				if (!(await this._ask(asked.name))) return this.close()
 
 				await this.db.addWriter(b4a.from(asked.writer, 'hex'))
 				await this._rename(asked.writer, asked.name)
@@ -116,8 +131,33 @@ export default class Devices {
 		if (this._member !== null) await this._member.flushed()
 	}
 
-	// Stop accepting the code on show.
+	// Let in, or keep out, the device asking to join.
+	allow(): void {
+		this._answer(true)
+	}
+
+	deny(): void {
+		this._answer(false)
+	}
+
+	// Asks this device's user about a device that typed the code. One at a
+	// time: another asking meanwhile is kept out.
+	_ask(name: string): Promise<boolean> {
+		if (this.asking !== null) return Promise.resolve(false)
+		this.asking = { name: clip(name) || 'Unnamed device' }
+		return new Promise((resolve) => (this._decide = resolve))
+	}
+
+	_answer(allowed: boolean): void {
+		const decide = this._decide
+		this.asking = null
+		this._decide = null
+		if (decide) decide(allowed)
+	}
+
+	// Stop accepting the code on show. A device still asking is kept out.
 	async close(): Promise<void> {
+		this._answer(false)
 		if (this._expiry !== null) clearTimeout(this._expiry)
 		this._expiry = null
 		this.code = null
@@ -141,8 +181,16 @@ export default class Devices {
 		)
 
 		this._pairing()
-		const result = await new Promise<any>((resolve) => {
-			this.pairing.addCandidate({ invite, userData, onadd: resolve })
+		let candidate: any = null
+		let timer: ReturnType<typeof setTimeout> | null = null
+		const result = await new Promise<any>((resolve, reject) => {
+			candidate = this.pairing.addCandidate({ invite, userData, onadd: resolve })
+			timer = setTimeout(() => reject(new Error('NOT_LET_IN')), this.letIn)
+		}).finally(() => {
+			clearTimeout(timer!)
+		}).catch(async (err) => {
+			await candidate.close()
+			throw err
 		})
 		// Signed with the invite's key, which only the code gives: blind-pairing
 		// checks that before this.
