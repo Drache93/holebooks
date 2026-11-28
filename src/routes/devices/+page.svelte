@@ -159,8 +159,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: max(12px, env(safe-area-inset-top)) 20px 12px;
-		background: var(--surface);
+		padding: max(12px, var(--inset-top)) 20px 12px;
+		background: var(--bg);
 		border-bottom: 1px solid var(--border);
 		position: sticky;
 		top: 0;
@@ -171,9 +171,10 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
-		color: var(--text-3);
-		font-size: 0.875rem;
+		color: var(--text-2);
+		font-size: 0.9rem;
 		font-weight: 500;
+		transition: color 0.15s;
 	}
 
 	.back:hover {
@@ -181,9 +182,9 @@
 	}
 
 	.page-title {
-		margin: 0;
-		font-size: 0.9rem;
-		font-weight: 600;
+		font-family: var(--font-serif);
+		font-size: 1.1rem;
+		font-weight: 500;
 		color: var(--text);
 	}
 
@@ -210,8 +211,7 @@
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: var(--r);
-		padding: 20px;
-		box-shadow: var(--shadow-xs);
+		padding: 22px;
 	}
 
 	.card p {
@@ -220,11 +220,10 @@
 
 	.card-label {
 		margin: 0 0 14px;
-		font-size: 0.72rem;
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.09em;
-		color: var(--text-3);
+		font-family: var(--font-serif);
+		font-size: 1.1rem;
+		font-weight: 500;
+		color: var(--text);
 	}
 
 	.row {
@@ -242,9 +241,9 @@
 		flex: 1;
 		min-width: 0;
 		padding: 10px 12px;
-		border: 1px solid var(--border);
+		border: 1px solid var(--rule);
 		border-radius: var(--r-sm);
-		background: var(--surface-2);
+		background: var(--bg);
 		color: var(--text);
 		font-size: 0.9rem;
 	}
@@ -270,11 +269,11 @@
 	}
 
 	.btn {
-		padding: 10px 16px;
+		padding: 10px 18px;
 		border: none;
-		border-radius: var(--r-sm);
-		background: var(--accent);
-		color: var(--on-accent);
+		border-radius: 99px;
+		background: var(--text);
+		color: var(--bg);
 		font-weight: 600;
 		font-size: 0.875rem;
 		cursor: pointer;
@@ -303,8 +302,8 @@
 
 	.btn-quiet {
 		background: transparent;
-		color: var(--text-3);
-		border: 1px solid var(--border);
+		color: var(--text-2);
+		border: 1px solid var(--rule);
 	}
 
 	.devices {

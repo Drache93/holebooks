@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { load as layout } from '../../src/routes/+layout.server.ts'
 import { nextTheme } from '../../src/lib/theme.ts'
 import { createApp } from '../../src/lib/server/app.ts'
+import { windowKind } from '../../src/lib/server/window.ts'
 
 function cookies(theme?: string) {
 	return { get: (name: string) => (name === 'theme' ? theme : undefined) }
@@ -20,9 +21,11 @@ test('opens the library in HOLEBOOKS_DIR, hands it to every request, and puts th
 		const html = await handle({
 			event,
 			resolve: async (_event: unknown, opts: { transformPageChunk: (c: { html: string }) => string }) =>
-				opts.transformPageChunk({ html: '<html data-theme="%holebooks.theme%">' })
+				opts.transformPageChunk({
+					html: '<html data-theme="%holebooks.theme%" data-window="%holebooks.window%">'
+				})
 		} as never)
-		expect(html).toBe('<html data-theme="dark">')
+		expect(html).toBe('<html data-theme="dark" data-window="plain">')
 		expect(event.locals.app?.dir).toBe(dir)
 		await event.locals.app?.ready()
 
@@ -55,4 +58,16 @@ test('the toggle steps system, light, dark, and saves the choice in a cookie', (
 	expect(seen).toEqual(['light', 'dark', 'system'])
 	expect(doc.documentElement.dataset.theme).toBe('system')
 	expect(doc.cookie).toBe('theme=system; path=/; max-age=31536000; samesite=lax')
+})
+
+test('the page leaves room for the traffic lights only in the Mac app', () => {
+	expect(windowKind()).toBe('plain')
+	vi.stubGlobal('Bare', { platform: 'darwin' })
+	expect(windowKind()).toBe('mac')
+	vi.stubGlobal('Bare', { platform: 'android' })
+	expect(windowKind()).toBe('plain')
+	vi.unstubAllGlobals()
+	process.env.HOLEBOOKS_WINDOW = 'mac'
+	expect(windowKind()).toBe('mac')
+	delete process.env.HOLEBOOKS_WINDOW
 })

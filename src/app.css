@@ -2,144 +2,157 @@
 	--font-ui:    'Outfit Variable', system-ui, sans-serif;
 	--font-serif: 'Lora Variable', Georgia, serif;
 
-	/* Neutrals */
-	--bg:        #F4F4F1;
-	--surface:   #FFFFFF;
-	--surface-2: #F8F9FB;
+	/* Paper: the page is warm paper, cards are a lighter sheet on it. */
+	--bg:        #F5F0E6;
+	--surface:   #FBF8F2;
+	--surface-2: #EFE8DB;
 
 	/* Nav */
-	--nav:       #111827;
-	--nav-2:     #1F2937;
+	--nav:       #1F1A16;
+	--nav-2:     #3F3731;
 
-	/* Text */
-	--text:      #111827;
-	--text-2:    #374151;
-	--text-3:    #5F6673;
-	--text-4:    #666D7A;
+	/* Text: ink, from darkest to faintest. */
+	--text:      #1F1A16;
+	--text-2:    #3F3731;
+	--text-3:    #685D54;
+	--text-4:    #685D54;
 
-	/* Accent — deep teal */
-	--accent:       #0C7075;
-	--accent-2:     #0E9099;
-	--accent-dim:   rgba(12, 112, 117, 0.09);
-	--accent-light: #E6F7F8;
-	--accent-border: rgba(12, 112, 117, 0.22);
+	/* Accent: oxblood, like a bookmark ribbon. */
+	--accent:       #9A3B26;
+	--accent-2:     #B5523B;
+	--accent-dim:   rgba(154, 59, 38, 0.10);
+	--accent-light: #F3E3DA;
+	--accent-border: rgba(154, 59, 38, 0.28);
 	--on-accent:    #FFFFFF;
 
 	/* Book detail hero */
-	--hero:      #1A2332;
+	--hero:      #F5F0E6;
 
 	/* Status */
-	--green:     #15763A;
-	--green-dim: rgba(22, 163, 74, 0.10);
-	--danger:        #DC2626;
-	--danger-bg:     #FEF2F2;
-	--danger-border: #FECACA;
+	--green:     #3F6B21;
+	--green-dim: rgba(63, 107, 33, 0.10);
+	--danger:        #B42318;
+	--danger-bg:     #FBEAE5;
+	--danger-border: #F0C4B8;
 
-	/* Borders */
-	--border:    #E5E7EB;
-	--border-2:  #F3F4F6;
+	/* Borders: hairlines, the page's main way of dividing things. */
+	--border:    #DDD3C3;
+	--border-2:  #E8E0D3;
+	--rule:      #D3C7B4;
 
-	/* Shadows */
-	--shadow-xs: 0 1px 2px rgba(17,24,39,0.06);
-	--shadow-sm: 0 1px 3px rgba(17,24,39,0.08), 0 1px 2px rgba(17,24,39,0.04);
-	--shadow:    0 4px 12px rgba(17,24,39,0.09), 0 1px 3px rgba(17,24,39,0.05);
-	--shadow-lg: 0 10px 40px rgba(17,24,39,0.12), 0 2px 8px rgba(17,24,39,0.06);
-	--shadow-book: 3px 5px 20px rgba(17,24,39,0.25), inset -1px 0 0 rgba(0,0,0,0.08);
+	/* Shadows: covers cast them, paper mostly doesn't. */
+	--shadow-xs: none;
+	--shadow-sm: 0 1px 2px rgba(60, 40, 20, 0.06);
+	--shadow:    0 6px 18px rgba(60, 40, 20, 0.08);
+	--shadow-lg: 0 14px 40px rgba(60, 40, 20, 0.14);
+	--shadow-book: 1px 2px 3px rgba(40, 25, 10, 0.18), 4px 10px 22px rgba(40, 25, 10, 0.16);
 
 	/* Radii */
-	--r-xs: 4px;
+	--r-xs: 3px;
 	--r-sm: 8px;
-	--r:    12px;
-	--r-lg: 18px;
-	--r-xl: 24px;
+	--r:    10px;
+	--r-lg: 14px;
+	--r-xl: 20px;
 
 	/* Layout */
 	--page-max: 1400px;
 	--page-pad: 40px;
 
+	/* Room at the top for what the system draws over the page: a phone's
+	   status bar, or the traffic lights of the Mac window, which has no title
+	   bar (data-window="mac", set in hooks.server.ts). */
+	--titlebar: 0px;
+	--inset-top: max(env(safe-area-inset-top), var(--titlebar));
+
 	color-scheme: light;
+}
+
+:root[data-window='mac'] {
+	--titlebar: 28px;
 }
 
 /* Dark theme: follows the system unless the user picked light or dark
    (data-theme on <html>, set from the theme cookie in hooks.server.ts). */
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']) {
-		--bg:        #0F1115;
-		--surface:   #181B21;
-		--surface-2: #1F232A;
+		--bg:        #17130F;
+		--surface:   #211C17;
+		--surface-2: #2A231D;
 
-		--nav:       #0B0D10;
-		--nav-2:     #181B21;
+		--nav:       #F1E9DC;
+		--nav-2:     #D6CBBB;
 
-		--text:      #ECEDEF;
-		--text-2:    #C9CDD3;
-		--text-3:    #9AA1AC;
-		--text-4:    #8A919C;
+		--text:      #F1E9DC;
+		--text-2:    #D6CBBB;
+		--text-3:    #AEA190;
+		--text-4:    #A89A87;
 
-		--accent:       #2AA7AF;
-		--accent-2:     #3FC3CB;
-		--accent-dim:   rgba(42, 167, 175, 0.16);
-		--accent-light: rgba(42, 167, 175, 0.14);
-		--accent-border: rgba(42, 167, 175, 0.34);
-		--on-accent:    #06191B;
+		--accent:       #E89272;
+		--accent-2:     #F2A98E;
+		--accent-dim:   rgba(232, 146, 114, 0.14);
+		--accent-light: rgba(232, 146, 114, 0.12);
+		--accent-border: rgba(232, 146, 114, 0.34);
+		--on-accent:    #1E120D;
 
-		--hero:      #151A22;
+		--hero:      #17130F;
 
-		--green:     #22C55E;
-		--green-dim: rgba(34, 197, 94, 0.14);
-		--danger:        #F87171;
-		--danger-bg:     rgba(248, 113, 113, 0.10);
-		--danger-border: rgba(248, 113, 113, 0.32);
+		--green:     #A3C77B;
+		--green-dim: rgba(163, 199, 123, 0.14);
+		--danger:        #F28B82;
+		--danger-bg:     rgba(242, 139, 130, 0.10);
+		--danger-border: rgba(242, 139, 130, 0.32);
 
-		--border:    #2A2F37;
-		--border-2:  #22262D;
+		--border:    #3A3029;
+		--border-2:  #2C251F;
+		--rule:      #4A3E34;
 
-		--shadow-xs: 0 1px 2px rgba(0,0,0,0.4);
-		--shadow-sm: 0 1px 3px rgba(0,0,0,0.45), 0 1px 2px rgba(0,0,0,0.3);
-		--shadow:    0 4px 12px rgba(0,0,0,0.5), 0 1px 3px rgba(0,0,0,0.3);
-		--shadow-lg: 0 10px 40px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.35);
-		--shadow-book: 3px 5px 20px rgba(0,0,0,0.6), inset -1px 0 0 rgba(0,0,0,0.2);
+		--shadow-xs: none;
+		--shadow-sm: 0 1px 2px rgba(0,0,0,0.4);
+		--shadow:    0 6px 18px rgba(0,0,0,0.45);
+		--shadow-lg: 0 14px 40px rgba(0,0,0,0.6);
+		--shadow-book: 1px 2px 3px rgba(0,0,0,0.5), 4px 10px 22px rgba(0,0,0,0.45);
 
 		color-scheme: dark;
 	}
 }
 
 :root[data-theme='dark'] {
-	--bg:        #0F1115;
-	--surface:   #181B21;
-	--surface-2: #1F232A;
+	--bg:        #17130F;
+	--surface:   #211C17;
+	--surface-2: #2A231D;
 
-	--nav:       #0B0D10;
-	--nav-2:     #181B21;
+	--nav:       #F1E9DC;
+	--nav-2:     #D6CBBB;
 
-	--text:      #ECEDEF;
-	--text-2:    #C9CDD3;
-	--text-3:    #9AA1AC;
-	--text-4:    #8A919C;
+	--text:      #F1E9DC;
+	--text-2:    #D6CBBB;
+	--text-3:    #AEA190;
+	--text-4:    #A89A87;
 
-	--accent:       #2AA7AF;
-	--accent-2:     #3FC3CB;
-	--accent-dim:   rgba(42, 167, 175, 0.16);
-	--accent-light: rgba(42, 167, 175, 0.14);
-	--accent-border: rgba(42, 167, 175, 0.34);
-	--on-accent:    #06191B;
+	--accent:       #E89272;
+	--accent-2:     #F2A98E;
+	--accent-dim:   rgba(232, 146, 114, 0.14);
+	--accent-light: rgba(232, 146, 114, 0.12);
+	--accent-border: rgba(232, 146, 114, 0.34);
+	--on-accent:    #1E120D;
 
-	--hero:      #151A22;
+	--hero:      #17130F;
 
-	--green:     #22C55E;
-	--green-dim: rgba(34, 197, 94, 0.14);
-	--danger:        #F87171;
-	--danger-bg:     rgba(248, 113, 113, 0.10);
-	--danger-border: rgba(248, 113, 113, 0.32);
+	--green:     #A3C77B;
+	--green-dim: rgba(163, 199, 123, 0.14);
+	--danger:        #F28B82;
+	--danger-bg:     rgba(242, 139, 130, 0.10);
+	--danger-border: rgba(242, 139, 130, 0.32);
 
-	--border:    #2A2F37;
-	--border-2:  #22262D;
+	--border:    #3A3029;
+	--border-2:  #2C251F;
+	--rule:      #4A3E34;
 
-	--shadow-xs: 0 1px 2px rgba(0,0,0,0.4);
-	--shadow-sm: 0 1px 3px rgba(0,0,0,0.45), 0 1px 2px rgba(0,0,0,0.3);
-	--shadow:    0 4px 12px rgba(0,0,0,0.5), 0 1px 3px rgba(0,0,0,0.3);
-	--shadow-lg: 0 10px 40px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.35);
-	--shadow-book: 3px 5px 20px rgba(0,0,0,0.6), inset -1px 0 0 rgba(0,0,0,0.2);
+	--shadow-xs: none;
+	--shadow-sm: 0 1px 2px rgba(0,0,0,0.4);
+	--shadow:    0 6px 18px rgba(0,0,0,0.45);
+	--shadow-lg: 0 14px 40px rgba(0,0,0,0.6);
+	--shadow-book: 1px 2px 3px rgba(0,0,0,0.5), 4px 10px 22px rgba(0,0,0,0.45);
 
 	color-scheme: dark;
 }

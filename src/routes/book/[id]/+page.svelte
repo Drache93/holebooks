@@ -318,7 +318,7 @@
             <!-- ── Reading Progress (redesigned stepper) ── -->
             {#if book.status === "reading"}
                 <div class="card anim">
-                    <p class="card-label">Reading Progress</p>
+                    <p class="card-label">Reading progress</p>
 
                     <!-- Big progress bar -->
                     <div class="prog-bar-big">
@@ -739,8 +739,8 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: max(12px, env(safe-area-inset-top)) var(--page-pad) 12px;
-        background: var(--surface);
+        padding: max(12px, var(--inset-top)) var(--page-pad) 12px;
+        background: var(--bg);
         border-bottom: 1px solid var(--border);
         position: sticky;
         top: 0;
@@ -751,8 +751,8 @@
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        color: var(--text-3);
-        font-size: 0.875rem;
+        color: var(--text-2);
+        font-size: 0.9rem;
         font-weight: 500;
         transition: color 0.15s;
     }
@@ -762,26 +762,26 @@
     }
 
     .status-pill {
-        font-size: 0.72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.07em;
-        padding: 4px 12px;
+        font-family: var(--font-serif);
+        font-size: 0.82rem;
+        font-style: italic;
+        font-weight: 500;
+        padding: 3px 12px;
         border-radius: 99px;
-        background: var(--border);
+        border: 1px solid var(--border);
         color: var(--text-3);
     }
 
     .status-pill.reading {
-        background: var(--accent-dim);
+        border-color: var(--accent-border);
         color: var(--accent);
     }
     .status-pill.read {
-        background: var(--green-dim);
+        border-color: var(--green);
         color: var(--green);
     }
     .status-pill.planned {
-        background: var(--border);
+        border-color: var(--rule);
         color: var(--text-3);
     }
 
@@ -797,6 +797,7 @@
     /* ── Hero ── */
     .hero {
         background: var(--hero);
+        border-bottom: 1px solid var(--border);
     }
 
     .hero-inner {
@@ -817,9 +818,9 @@
     }
 
     .cover-box {
-        width: 100px;
-        height: 150px;
-        border-radius: 4px;
+        width: 104px;
+        height: 156px;
+        border-radius: 2px 4px 4px 2px;
         position: relative;
         overflow: hidden;
         flex-shrink: 0;
@@ -851,30 +852,31 @@
         }
     }
 
-    /* On the hero, which is dark in both themes. */
+    /* A quiet outlined button under the cover. */
     .cover-change {
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 5px;
         min-height: 32px;
-        padding: 6px 10px;
-        border: 1px solid rgba(255, 255, 255, 0.22);
+        padding: 6px 12px;
+        border: 1px solid var(--rule);
         border-radius: 99px;
-        background: rgba(255, 255, 255, 0.08);
-        color: rgba(255, 255, 255, 0.85);
+        background: var(--surface);
+        color: var(--text-2);
         font-family: inherit;
-        font-size: 0.72rem;
+        font-size: 0.75rem;
         font-weight: 600;
         white-space: nowrap;
         cursor: pointer;
         transition:
-            background 0.15s,
-            border-color 0.15s;
+        background 0.15s,
+        border-color 0.15s;
     }
     .cover-change:hover {
-        background: rgba(255, 255, 255, 0.14);
-        border-color: rgba(255, 255, 255, 0.34);
+        background: var(--accent-light);
+        border-color: var(--accent-border);
+        color: var(--accent);
     }
     .cover-change:focus-visible,
     .cover-change:has(:focus-visible) {
@@ -969,25 +971,27 @@
     }
 
     .hero-title {
-        margin: 0 0 5px;
+        margin: 0 0 6px;
         font-family: var(--font-serif);
-        font-size: 1.4rem;
-        font-weight: 600;
-        line-height: 1.25;
-        color: #fff;
+        font-size: 1.6rem;
+        font-weight: 500;
+        line-height: 1.15;
+        letter-spacing: -0.01em;
+        color: var(--text);
     }
 
     @media (min-width: 700px) {
         .hero-title {
-            font-size: 1.8rem;
+            font-size: 2.4rem;
         }
     }
 
     .hero-author {
-        margin: 0 0 10px;
-        font-size: 0.95rem;
-        color: rgba(255, 255, 255, 0.6);
-        font-weight: 500;
+        margin: 0 0 14px;
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-size: 1.05rem;
+        color: var(--text-3);
     }
 
     .hero-tags {
@@ -999,18 +1003,20 @@
 
     .tag {
         display: inline-block;
-        padding: 3px 10px;
-        background: rgba(255, 255, 255, 0.1);
+        padding: 2px 10px;
+        border: 1px solid var(--border);
         border-radius: 99px;
-        font-size: 0.72rem;
-        font-weight: 600;
-        color: rgba(255, 255, 255, 0.65);
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--text-2);
     }
 
     .hero-date {
-        margin: 2px 0 0;
-        font-size: 0.78rem;
-        color: rgba(255, 255, 255, 0.7);
+        margin: 4px 0 0;
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-size: 0.88rem;
+        color: var(--text-3);
     }
 
     /* ── Cards layout ── */
@@ -1063,22 +1069,21 @@
         background: var(--surface);
         border: 1px solid var(--border);
         border-radius: var(--r);
-        padding: 20px;
-        box-shadow: var(--shadow-xs);
+        padding: 22px;
     }
 
     .card-flat {
-        background: var(--surface-2);
-        box-shadow: none;
+        background: transparent;
+        border-style: dashed;
+        border-color: var(--rule);
     }
 
     .card-label {
         margin: 0 0 14px;
-        font-size: 0.72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.09em;
-        color: var(--text-3);
+        font-family: var(--font-serif);
+        font-size: 1.1rem;
+        font-weight: 500;
+        color: var(--text);
     }
 
     .card-hint {
@@ -1089,11 +1094,11 @@
 
     /* ── Progress stepper ── */
     .prog-bar-big {
-        height: 10px;
+        height: 4px;
         background: var(--border);
         border-radius: 99px;
         overflow: hidden;
-        margin-bottom: 10px;
+        margin-bottom: 14px;
     }
 
     .prog-fill-big {
@@ -1117,11 +1122,12 @@
     }
 
     .prog-n {
-        font-size: 2.2rem;
-        font-weight: 700;
+        font-family: var(--font-serif);
+        font-size: 2.6rem;
+        font-weight: 500;
         color: var(--text);
         line-height: 1;
-        font-variant-numeric: tabular-nums;
+        font-variant-numeric: tabular-nums lining-nums;
     }
 
     .prog-total {
@@ -1131,8 +1137,9 @@
     }
 
     .prog-pct-big {
-        font-size: 1rem;
-        font-weight: 700;
+        font-family: var(--font-serif);
+        font-size: 1.1rem;
+        font-weight: 500;
         color: var(--accent);
         font-variant-numeric: tabular-nums;
     }
@@ -1145,24 +1152,25 @@
 
     .qa-btn {
         flex: 1;
-        padding: 11px 4px;
-        background: var(--surface-2);
-        border: 1px solid var(--border);
-        border-radius: var(--r-sm);
+        padding: 10px 4px;
+        background: transparent;
+        border: 1px solid var(--rule);
+        border-radius: 99px;
         font-size: 0.85rem;
         font-weight: 600;
         color: var(--text-2);
         cursor: pointer;
+        font-variant-numeric: tabular-nums;
         transition:
-            background 0.12s,
-            border-color 0.12s,
-            color 0.12s,
-            transform 0.1s;
+        background 0.12s,
+        border-color 0.12s,
+        color 0.12s,
+        transform 0.1s;
     }
 
     .qa-btn:not([disabled]):hover {
         background: var(--accent-light);
-        border-color: var(--accent);
+        border-color: var(--accent-border);
         color: var(--accent);
     }
 
@@ -1309,10 +1317,9 @@
         background: var(--accent);
         color: var(--on-accent);
         border: none;
-        border-radius: var(--r-sm);
+        border-radius: 99px;
         font-size: 0.9rem;
-        font-weight: 700;
-        letter-spacing: 0.01em;
+        font-weight: 600;
         transition:
             opacity 0.15s,
             transform 0.1s;
@@ -1335,12 +1342,12 @@
     .btn-green {
         width: 100%;
         padding: 11px 16px;
-        background: var(--green);
-        color: var(--on-accent);
+        background: var(--text);
+        color: var(--bg);
         border: none;
-        border-radius: var(--r-sm);
+        border-radius: 99px;
         font-size: 0.9rem;
-        font-weight: 700;
+        font-weight: 600;
         transition: opacity 0.15s;
         cursor: pointer;
     }
@@ -1353,19 +1360,19 @@
         width: 100%;
         padding: 10px 16px;
         background: transparent;
-        border: 1px solid var(--border);
-        border-radius: var(--r-sm);
+        border: 1px solid var(--rule);
+        border-radius: 99px;
         font-size: 0.875rem;
         font-weight: 600;
-        color: var(--text-3);
+        color: var(--text-2);
         transition:
-            background 0.15s,
-            border-color 0.15s;
+        background 0.15s,
+        border-color 0.15s;
         cursor: pointer;
     }
 
     .btn-ghost:hover {
-        background: var(--border-2);
+        background: var(--surface-2);
         border-color: var(--text-4);
     }
 
@@ -1380,7 +1387,7 @@
         background: var(--danger);
         color: var(--on-accent);
         border: none;
-        border-radius: var(--r-sm);
+        border-radius: 99px;
         font-size: 0.8rem;
         font-weight: 700;
         transition: opacity 0.15s;
@@ -1394,13 +1401,14 @@
     /* ── Notes ── */
     .notes-ta {
         width: 100%;
-        padding: 10px 12px;
+        padding: 12px 14px;
         border: 1px solid var(--border);
         border-radius: var(--r-sm);
-        background: var(--surface-2);
+        background: var(--bg);
         color: var(--text);
-        font-size: 0.9rem;
-        line-height: 1.6;
+        font-family: var(--font-serif);
+        font-size: 0.98rem;
+        line-height: 1.65;
         resize: vertical;
         margin-bottom: 12px;
         outline: none;
@@ -1443,11 +1451,9 @@
     }
 
     .edit-field label {
-        font-size: 0.78rem;
+        font-size: 0.8rem;
         font-weight: 600;
         color: var(--text-3);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
     }
 
     .text-input {
