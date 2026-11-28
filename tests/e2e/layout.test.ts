@@ -88,3 +88,28 @@ test('a very long title and author still fit on a phone', async ({ page }) => {
 	expect(await layoutProblems(page)).toEqual([])
 	await page.request.post(`${path}?/delete`, { multipart: {}, headers: { accept: 'text/html' } })
 })
+
+// The Mac app has no title bar: the traffic lights float over the top 28px of
+// the page, and a clear strip there drags the window, so a click there never
+// reaches the page. Nothing to click or type in may sit under it.
+test.describe('Mac window', () => {
+	test.use({ viewport: { width: 1280, height: 900 } })
+
+	for (const screen of SCREENS) {
+		test(`${screen.name}: nothing to click under the title bar`, async ({ page }) => {
+			await page.goto(screen.path)
+			await page.evaluate(() => (document.documentElement.dataset.window = 'mac'))
+			await screen.open?.(page)
+			await page.waitForTimeout(300)
+			const under = await page.evaluate(() =>
+				[...document.querySelectorAll('a, button, input, select, textarea, label, [tabindex]')]
+					.filter((el) => {
+						const r = el.getBoundingClientRect()
+						return r.width > 0 && r.height > 0 && r.top < 28 && r.bottom > 0
+					})
+					.map((el) => `<${el.tagName.toLowerCase()}> "${(el.textContent ?? '').trim().slice(0, 30)}"`)
+			)
+			expect(under).toEqual([])
+		})
+	}
+})

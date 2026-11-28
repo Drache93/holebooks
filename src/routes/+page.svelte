@@ -356,7 +356,7 @@
     }
 
     .stats-content {
-        padding-top: max(14px, env(safe-area-inset-top));
+        padding-top: max(14px, var(--inset-top));
         padding-bottom: 14px;
     }
 

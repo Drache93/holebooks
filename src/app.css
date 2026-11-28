@@ -57,7 +57,17 @@
 	--page-max: 1400px;
 	--page-pad: 40px;
 
+	/* Room at the top for what the system draws over the page: a phone's
+	   status bar, or the traffic lights of the Mac window, which has no title
+	   bar (data-window="mac", set in hooks.server.ts). */
+	--titlebar: 0px;
+	--inset-top: max(env(safe-area-inset-top), var(--titlebar));
+
 	color-scheme: light;
+}
+
+:root[data-window='mac'] {
+	--titlebar: 28px;
 }
 
 /* Dark theme: follows the system unless the user picked light or dark

@@ -372,7 +372,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: max(12px, env(safe-area-inset-top)) 20px 12px;
+		padding: max(12px, var(--inset-top)) 20px 12px;
 		background: var(--surface);
 		border-bottom: 1px solid var(--border);
 		position: sticky;
