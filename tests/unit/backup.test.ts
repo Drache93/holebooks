@@ -156,7 +156,7 @@ describe('the backup zip', () => {
 		await updateBook(ctx.app.db!, dune.id, { notes: 'changed' })
 		const request = new Request('http://holebooks.test/', { method: 'POST', body })
 		const err = await thrown(() => (actions.import as (e: unknown) => Promise<unknown>)({ request, locals: ctx.locals }))
-		expect(isRedirect(err) && err.location).toBe('/?added=2&updated=0')
+		expect(isRedirect(err) && err.location).toBe('/shelf?added=2&updated=0')
 		const books = await getAllBooks(ctx.app.db!)
 		const back = books.find((b) => b.title === 'Dune')!
 		expect(back.notes).toBe('Spice')
@@ -231,7 +231,7 @@ describe('a copy in a folder', () => {
 			ctx.app.folder.path = join(dir, 'Holebooks')
 
 			const err = await thrown(() => act('restoreFolder', { replace: 'on' }))
-			expect(isRedirect(err) && err.location).toBe('/?added=2&updated=0')
+			expect(isRedirect(err) && err.location).toBe('/shelf?added=2&updated=0')
 			const back = (await getAllBooks(ctx.app.db!)).find((b) => b.title === 'Dune')!
 			expect((await getCoverImage(ctx.app.db!, back.id))?.data).toEqual(Buffer.from(JPEG))
 		} finally {

@@ -152,6 +152,16 @@ describe('markRead', () => {
 		expect(after.dateRead).toBe(today())
 	})
 
+	test('a line written on finishing goes after the notes the book has', async () => {
+		const book = await add({ notes: 'Bought in Sofia.' })
+		await act('markRead', book.id, { notes: '  A quiet, sad book.  ' })
+		expect((await reread(book.id)).notes).toBe('Bought in Sofia.\n\nA quiet, sad book.')
+
+		const bare = await add()
+		await act('markRead', bare.id, { notes: 'Short.' })
+		expect((await reread(bare.id)).notes).toBe('Short.')
+	})
+
 	test('finishing an unknown book is a 404 failure', async () => {
 		const res = await act('markRead', 'nope')
 		expect(isActionFailure(res) && res.status).toBe(404)

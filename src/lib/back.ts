@@ -47,3 +47,12 @@ export function followBack() {
 		return () => events.close()
 	})
 }
+
+// A back link: goes back when the page before is one of the app's, else to
+// `href`, so a page opened directly still has somewhere to go.
+export function goBack(e: MouseEvent) {
+	if (Number(sessionStorage.getItem(KEY)) > 0) {
+		e.preventDefault()
+		history.back()
+	}
+}

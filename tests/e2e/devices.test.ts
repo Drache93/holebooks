@@ -5,8 +5,8 @@ import { test, expect } from '@playwright/test'
 // of its own.
 test.describe('Devices', () => {
 	test('is linked from the shelf and names this device', async ({ page }) => {
-		await page.goto('/')
-		await page.getByRole('link', { name: 'Share your library with your other devices' }).click()
+		await page.goto('/settings')
+		await page.getByRole('link', { name: /Devices/ }).click()
 		await expect(page.getByRole('heading', { name: 'Devices' })).toBeVisible()
 		// Typed before hydration, the value is lost when the page takes over.
 		await page.waitForLoadState('networkidle')

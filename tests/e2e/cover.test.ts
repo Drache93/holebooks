@@ -22,7 +22,7 @@ test.describe('Cover image caching', () => {
 		await expect(img).toHaveJSProperty('complete', true)
 		expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
 
-		await page.goto('/')
+		await page.goto('/shelf')
 		await expect(page.locator(`img[src="/api/books/${id}/cover"]`)).toBeVisible()
 	})
 
@@ -60,7 +60,7 @@ test.describe('Changing a cover', () => {
 		expect(res.headers()['content-type']).toBe('image/jpeg')
 		expect((await res.body()).length).toBeLessThan(152_844)
 
-		await page.goto('/')
+		await page.goto('/shelf')
 		await expect(page.locator(`img[src^="/api/books/${id}/cover?v="]`).first()).toBeVisible()
 	})
 

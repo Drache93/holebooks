@@ -1,46 +1,25 @@
 import type { PageServerLoad } from './$types'
 import { getAllBooks, computeYearStats } from '$lib/server/books'
-import { importedMessage } from '$lib/library'
+import { getGoal } from '$lib/server/goals'
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+// Home: the books being read, each ready to log a page or finish, then what's
+// next and how the year is going.
+export const load: PageServerLoad = async ({ locals }) => {
 	await locals.app?.ready()
-	const books = await getAllBooks(locals.app!.db!)
-
-	const currentYear = new Date().getFullYear()
-	const yearParam = Number(url.searchParams.get('year')) || currentYear
-	const stats = computeYearStats(books, yearParam)
-
-	// Years that have at least one read book, plus current year
-	const yearsWithReads = [
-		...new Set(
-			books
-				.filter((b) => b.status === 'read' && b.dateRead)
-				.map((b) => Number(b.dateRead!.slice(0, 4)))
-				.filter(Boolean)
-		)
-	].sort()
-	if (!yearsWithReads.includes(currentYear)) yearsWithReads.push(currentYear)
-
-	const readThisYear = books.filter(
-		(b) => b.status === 'read' && b.dateRead?.startsWith(String(yearParam))
-	)
+	const db = locals.app!.db!
+	const books = await getAllBooks(db)
+	const year = new Date().getFullYear()
+	const stats = computeYearStats(books, year, await getGoal(db, year))
+	const byStarted = (a: { dateStarted?: string }, b: { dateStarted?: string }) =>
+		(b.dateStarted ?? '').localeCompare(a.dateStarted ?? '')
+	const byAdded = (a: { dateAdded: string }, b: { dateAdded: string }) =>
+		a.dateAdded.localeCompare(b.dateAdded)
 
 	return {
-		reading: books.filter((b) => b.status === 'reading'),
-		read: readThisYear,
-		planned: books.filter((b) => b.status === 'planned'),
+		reading: books.filter((b) => b.status === 'reading').sort(byStarted),
+		upNext: books.filter((b) => b.status === 'planned').sort(byAdded),
 		stats,
-		year: yearParam,
-		years: yearsWithReads,
-		// Set when an import has just brought the user here.
-		toast: url.searchParams.has('added')
-			? importedMessage(count(url, 'added'), count(url, 'updated'))
-			: null,
-		// Covers are being looked up: the page reloads its data until they're in.
+		empty: books.length === 0,
 		findingCovers: locals.app!.findingCovers
 	}
-}
-
-function count(url: URL, name: string): number {
-	return Math.max(0, Math.floor(Number(url.searchParams.get(name)) || 0))
 }

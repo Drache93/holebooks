@@ -2,50 +2,50 @@
 	--font-ui:    'Outfit Variable', system-ui, sans-serif;
 	--font-serif: 'Lora Variable', Georgia, serif;
 
-	/* Paper: the page is warm paper, cards are a lighter sheet on it. */
-	--bg:        #F5F0E6;
-	--surface:   #FBF8F2;
-	--surface-2: #EFE8DB;
+	/* Ink: cool white pages, cards a shade brighter. */
+	--bg:        #F7F8FA;
+	--surface:   #FFFFFF;
+	--surface-2: #EEF0F4;
 
 	/* Nav */
-	--nav:       #1F1A16;
-	--nav-2:     #3F3731;
+	--nav:       #12161F;
+	--nav-2:     #343A46;
 
-	/* Text: ink, from darkest to faintest. */
-	--text:      #1F1A16;
-	--text-2:    #3F3731;
-	--text-3:    #685D54;
-	--text-4:    #685D54;
+	/* Text, from darkest to faintest. */
+	--text:      #12161F;
+	--text-2:    #343A46;
+	--text-3:    #5B6270;
+	--text-4:    #5B6270;
 
-	/* Accent: oxblood, like a bookmark ribbon. */
-	--accent:       #9A3B26;
-	--accent-2:     #B5523B;
-	--accent-dim:   rgba(154, 59, 38, 0.10);
-	--accent-light: #F3E3DA;
-	--accent-border: rgba(154, 59, 38, 0.28);
+	/* Accent: navy ink. */
+	--accent:       #2B4ACB;
+	--accent-2:     #3D5BE0;
+	--accent-dim:   rgba(43, 74, 203, 0.09);
+	--accent-light: #E9EDFC;
+	--accent-border: rgba(43, 74, 203, 0.26);
 	--on-accent:    #FFFFFF;
 
 	/* Book detail hero */
-	--hero:      #F5F0E6;
+	--hero:      #F7F8FA;
 
 	/* Status */
-	--green:     #3F6B21;
-	--green-dim: rgba(63, 107, 33, 0.10);
-	--danger:        #B42318;
-	--danger-bg:     #FBEAE5;
-	--danger-border: #F0C4B8;
+	--green:     #24733A;
+	--green-dim: rgba(36, 115, 58, 0.10);
+	--danger:        #C0262D;
+	--danger-bg:     #FDECEC;
+	--danger-border: #F5C2C4;
 
 	/* Borders: hairlines, the page's main way of dividing things. */
-	--border:    #DDD3C3;
-	--border-2:  #E8E0D3;
-	--rule:      #D3C7B4;
+	--border:    #E3E6EC;
+	--border-2:  #ECEEF2;
+	--rule:      #D5D9E1;
 
-	/* Shadows: covers cast them, paper mostly doesn't. */
+	/* Shadows: covers cast them, the page mostly doesn't. */
 	--shadow-xs: none;
-	--shadow-sm: 0 1px 2px rgba(60, 40, 20, 0.06);
-	--shadow:    0 6px 18px rgba(60, 40, 20, 0.08);
-	--shadow-lg: 0 14px 40px rgba(60, 40, 20, 0.14);
-	--shadow-book: 1px 2px 3px rgba(40, 25, 10, 0.18), 4px 10px 22px rgba(40, 25, 10, 0.16);
+	--shadow-sm: 0 1px 2px rgba(18, 22, 31, 0.06);
+	--shadow:    0 6px 18px rgba(18, 22, 31, 0.08);
+	--shadow-lg: 0 14px 40px rgba(18, 22, 31, 0.14);
+	--shadow-book: 1px 2px 3px rgba(18, 22, 31, 0.16), 4px 10px 22px rgba(18, 22, 31, 0.14);
 
 	/* Radii */
 	--r-xs: 3px;
@@ -75,36 +75,36 @@
    (data-theme on <html>, set from the theme cookie in hooks.server.ts). */
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']) {
-		--bg:        #17130F;
-		--surface:   #211C17;
-		--surface-2: #2A231D;
+		--bg:        #0F1217;
+		--surface:   #171B22;
+		--surface-2: #1F242D;
 
-		--nav:       #F1E9DC;
-		--nav-2:     #D6CBBB;
+		--nav:       #EEF0F4;
+		--nav-2:     #C7CBD3;
 
-		--text:      #F1E9DC;
-		--text-2:    #D6CBBB;
-		--text-3:    #AEA190;
-		--text-4:    #A89A87;
+		--text:      #EEF0F4;
+		--text-2:    #C7CBD3;
+		--text-3:    #9AA1AD;
+		--text-4:    #959CA8;
 
-		--accent:       #E89272;
-		--accent-2:     #F2A98E;
-		--accent-dim:   rgba(232, 146, 114, 0.14);
-		--accent-light: rgba(232, 146, 114, 0.12);
-		--accent-border: rgba(232, 146, 114, 0.34);
-		--on-accent:    #1E120D;
+		--accent:       #8DA2FF;
+		--accent-2:     #A9B9FF;
+		--accent-dim:   rgba(141, 162, 255, 0.14);
+		--accent-light: rgba(141, 162, 255, 0.12);
+		--accent-border: rgba(141, 162, 255, 0.34);
+		--on-accent:    #0B1230;
 
-		--hero:      #17130F;
+		--hero:      #0F1217;
 
-		--green:     #A3C77B;
-		--green-dim: rgba(163, 199, 123, 0.14);
-		--danger:        #F28B82;
-		--danger-bg:     rgba(242, 139, 130, 0.10);
-		--danger-border: rgba(242, 139, 130, 0.32);
+		--green:     #7FD08F;
+		--green-dim: rgba(127, 208, 143, 0.14);
+		--danger:        #FF8A8F;
+		--danger-bg:     rgba(255, 138, 143, 0.10);
+		--danger-border: rgba(255, 138, 143, 0.32);
 
-		--border:    #3A3029;
-		--border-2:  #2C251F;
-		--rule:      #4A3E34;
+		--border:    #2A303A;
+		--border-2:  #20252E;
+		--rule:      #363D49;
 
 		--shadow-xs: none;
 		--shadow-sm: 0 1px 2px rgba(0,0,0,0.4);
@@ -117,36 +117,36 @@
 }
 
 :root[data-theme='dark'] {
-	--bg:        #17130F;
-	--surface:   #211C17;
-	--surface-2: #2A231D;
+	--bg:        #0F1217;
+	--surface:   #171B22;
+	--surface-2: #1F242D;
 
-	--nav:       #F1E9DC;
-	--nav-2:     #D6CBBB;
+	--nav:       #EEF0F4;
+	--nav-2:     #C7CBD3;
 
-	--text:      #F1E9DC;
-	--text-2:    #D6CBBB;
-	--text-3:    #AEA190;
-	--text-4:    #A89A87;
+	--text:      #EEF0F4;
+	--text-2:    #C7CBD3;
+	--text-3:    #9AA1AD;
+	--text-4:    #959CA8;
 
-	--accent:       #E89272;
-	--accent-2:     #F2A98E;
-	--accent-dim:   rgba(232, 146, 114, 0.14);
-	--accent-light: rgba(232, 146, 114, 0.12);
-	--accent-border: rgba(232, 146, 114, 0.34);
-	--on-accent:    #1E120D;
+	--accent:       #8DA2FF;
+	--accent-2:     #A9B9FF;
+	--accent-dim:   rgba(141, 162, 255, 0.14);
+	--accent-light: rgba(141, 162, 255, 0.12);
+	--accent-border: rgba(141, 162, 255, 0.34);
+	--on-accent:    #0B1230;
 
-	--hero:      #17130F;
+	--hero:      #0F1217;
 
-	--green:     #A3C77B;
-	--green-dim: rgba(163, 199, 123, 0.14);
-	--danger:        #F28B82;
-	--danger-bg:     rgba(242, 139, 130, 0.10);
-	--danger-border: rgba(242, 139, 130, 0.32);
+	--green:     #7FD08F;
+	--green-dim: rgba(127, 208, 143, 0.14);
+	--danger:        #FF8A8F;
+	--danger-bg:     rgba(255, 138, 143, 0.10);
+	--danger-border: rgba(255, 138, 143, 0.32);
 
-	--border:    #3A3029;
-	--border-2:  #2C251F;
-	--rule:      #4A3E34;
+	--border:    #2A303A;
+	--border-2:  #20252E;
+	--rule:      #363D49;
 
 	--shadow-xs: none;
 	--shadow-sm: 0 1px 2px rgba(0,0,0,0.4);
@@ -192,6 +192,35 @@ input, textarea, select { font-family: inherit; }
 	max-width: var(--page-max);
 	margin-inline: auto;
 	padding-inline: var(--page-pad);
+}
+
+/* A section's page, under the top bar on a wide window. On a phone there is
+   no top bar, so the page itself keeps clear of the status bar. */
+.screen {
+	padding-top: 28px;
+	padding-bottom: 48px;
+}
+
+@media (max-width: 719px) {
+	.screen {
+		padding-top: max(20px, calc(var(--inset-top) + 8px));
+		padding-bottom: 24px;
+	}
+}
+
+.page-h {
+	margin: 0;
+	font-family: var(--font-serif);
+	font-size: 2rem;
+	font-weight: 500;
+	line-height: 1.1;
+	color: var(--text);
+}
+
+.it {
+	font-family: var(--font-serif);
+	font-style: italic;
+	color: var(--text-3);
 }
 
 /* Animations */

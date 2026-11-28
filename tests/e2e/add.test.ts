@@ -44,7 +44,7 @@ test.describe('Add a book', () => {
 		// The status is kept for the next book.
 		await expect(page.getByLabel('Finished on')).toBeVisible()
 
-		await page.goto('/')
+		await page.goto('/shelf')
 		await expect(page.getByText(first)).toBeVisible()
 		await expect(page.getByText(second)).toBeVisible()
 	})
@@ -155,7 +155,7 @@ test.describe('Add a book', () => {
 		await page.getByRole('button', { name: 'Add to shelf' }).click()
 		await page.locator('.toast').getByRole('link', { name: 'Open' }).click()
 		await expect(page.locator('.hero-date')).toHaveText(`Finished ${year}-04-10`)
-		await page.goto(`/?year=${year}`)
+		await page.goto(`/shelf?year=${year}`)
 		await expect(page.locator('.tile-title', { hasText: name })).toBeVisible()
 	})
 
@@ -167,7 +167,7 @@ test.describe('Add a book', () => {
 		await page.getByText('Already Read').click()
 		await page.getByRole('button', { name: 'Add to shelf' }).click()
 		await expect(page.locator('.toast')).toContainText(name)
-		await page.goto('/')
+		await page.goto('/shelf')
 		await expect(page.getByText(name)).toBeVisible({ timeout: 3000 })
 	})
 })

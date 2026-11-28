@@ -17,14 +17,14 @@ async function importText(page: Page, text: string, opts: { replace?: boolean } 
 
 // A successful import ends on the shelf, which says what came in.
 async function expectImported(page: Page, message: string | RegExp) {
-	await expect(page).toHaveURL(/\/\?added=\d+&updated=\d+$/)
+	await expect(page).toHaveURL(/\/shelf\?added=\d+&updated=\d+$/)
 	await expect(page.locator('.toast')).toContainText(message)
 }
 
 test.describe('Library — export', () => {
 	test('the shelf links to back up and restore', async ({ page }) => {
-		await page.goto('/')
-		await page.locator('.library-link').click()
+		await page.goto('/settings')
+		await page.getByRole('link', { name: /Back up and restore/ }).click()
 		await expect(page).toHaveURL('/library')
 		await expect(page.getByRole('heading', { name: 'Keep a copy in a folder' })).toBeVisible()
 		await expect(page.getByRole('heading', { name: 'Download a backup' })).toBeVisible()
@@ -38,7 +38,7 @@ test.describe('Library — export', () => {
 		expect(file.format).toBe('holebooks-library')
 		expect(file.version).toBe(1)
 
-		await page.goto('/')
+		await page.goto('/shelf')
 		const onShelf = await page.locator('.rc-title, .tile-title').allTextContents()
 		const titles = file.books.map((b: { title: string }) => b.title)
 		for (const t of onShelf) expect(titles).toContain(t.trim())
@@ -103,7 +103,7 @@ test.describe('Library — import', () => {
 			{ title: t, author: 'Jean-Luc Picard', status: 'read', rating: 5, totalPages: 280, dateStarted: '2026-10-31', dateRead: '2026-10-31', notes: 'Brings together all the stories really nicely' }
 		]))
 		await expectImported(page, 'Imported 1 book')
-		await page.goto('/?year=2026')
+		await page.goto('/shelf?year=2026')
 		await page.locator('.tile').filter({ hasText: t }).click()
 		await expect(page.locator('.status-pill')).toHaveText(/finished/i)
 		await expect(page.getByText('Finished 2026-10-31')).toBeVisible()
@@ -163,7 +163,7 @@ test.describe('Library — import', () => {
 		await expectImported(page, 'Imported 1 book')
 		await page.getByRole('button', { name: 'Dismiss' }).click()
 		await expect(page.locator('.toast')).toHaveCount(0)
-		await expect(page).toHaveURL(/\/$/)
+		await expect(page).toHaveURL(/\/shelf$/)
 		await page.reload()
 		await expect(page.locator('.toast')).toHaveCount(0)
 	})

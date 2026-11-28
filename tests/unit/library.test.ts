@@ -73,7 +73,7 @@ describe('import', () => {
 		file.books[0].status = 'read'
 		file.books.push({ title: 'Piranesi', author: 'Susanna Clarke', status: 'planned', progress: 0 })
 
-		expect(await imported(() => importForm({ text: JSON.stringify(file) }))).toBe('/?added=1&updated=1')
+		expect(await imported(() => importForm({ text: JSON.stringify(file) }))).toBe('/shelf?added=1&updated=1')
 		const books = await getAllBooks(ctx.app.db!)
 		expect(books.map((b) => b.title).sort()).toEqual(['Dune', 'Piranesi'])
 		expect(books.find((b) => b.title === 'Dune')?.status).toBe('read')
@@ -91,7 +91,7 @@ describe('import', () => {
 	test('replace empties the shelf first', async () => {
 		await createBook(ctx.app.db!, { title: 'Dune', author: 'Frank Herbert', status: 'planned', progress: 0 })
 		const text = JSON.stringify([{ title: 'Piranesi', author: 'Susanna Clarke' }])
-		expect(await imported(() => importForm({ text, replace: 'on' }))).toBe('/?added=1&updated=0')
+		expect(await imported(() => importForm({ text, replace: 'on' }))).toBe('/shelf?added=1&updated=0')
 		expect((await getAllBooks(ctx.app.db!)).map((b) => b.title)).toEqual(['Piranesi'])
 	})
 
@@ -173,7 +173,7 @@ describe('import', () => {
 		vi.stubGlobal('File', undefined)
 		try {
 			const go = () => (actions.import as (e: unknown) => Promise<unknown>)({ request, locals: ctx.locals })
-			expect(await imported(go)).toBe('/?added=17&updated=0')
+			expect(await imported(go)).toBe('/shelf?added=17&updated=0')
 		} finally {
 			vi.unstubAllGlobals()
 		}
@@ -226,7 +226,7 @@ describe('import, picked on the phone', () => {
 			const text = JSON.stringify([{ title: 'Piranesi', author: 'Susanna Clarke' }])
 			return { name: 'holebooks.json', data: new TextEncoder().encode(text) }
 		}
-		expect(await imported(() => pick({ replace: 'on' }))).toBe('/?added=1&updated=0')
+		expect(await imported(() => pick({ replace: 'on' }))).toBe('/shelf?added=1&updated=0')
 		expect(types).toContain('application/json')
 		expect((await getAllBooks(ctx.app.db!)).map((b) => b.title)).toEqual(['Piranesi'])
 	})

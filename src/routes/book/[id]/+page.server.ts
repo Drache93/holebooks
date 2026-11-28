@@ -92,16 +92,19 @@ export const actions: Actions = {
 			const data = await request.formData()
 			const rating = Number(data.get('rating')) || undefined
 			const dateRead = String(data.get('dateRead') || '').trim() || today()
+			// A line written on finishing goes after any notes the book has.
+			const note = String(data.get('notes') ?? '').trim()
 			const db = locals.app!.db!
 			const book = await getBook(db, params.id)
 			if (!book) return fail(404, { message: 'Not found' })
 			await updateBook(db, params.id, {
 				status: 'read',
 				progress: 100,
-				// Every page counts towards the year, however far the stepper got.
+				// Every page counts towards the year, however far the logger got.
 				pagesRead: book.totalPages ?? book.pagesRead,
 				dateRead,
-				rating
+				rating,
+				notes: note ? [book.notes, note].filter(Boolean).join('\n\n') : undefined
 			})
 			return { ok: true }
 		} catch (err: unknown) {

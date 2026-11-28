@@ -12,8 +12,13 @@ export interface Screen {
 }
 
 export const SCREENS: Screen[] = [
-	{ name: 'shelf', path: '/' },
-	{ name: 'shelf, searched with no match', path: '/', open: (p) => p.getByPlaceholder('Search your shelf…').fill('xyznotabook') },
+	{ name: 'reading', path: '/' },
+	{ name: 'reading, finishing a book', path: '/', open: (p) => p.getByRole('button', { name: 'Finished it' }).first().click() },
+	{ name: 'shelf', path: '/shelf' },
+	{ name: 'year', path: '/year' },
+	{ name: 'year, changing the goal', path: '/year', open: (p) => p.getByRole('button', { name: 'Change goal' }).click() },
+	{ name: 'settings', path: '/settings' },
+	{ name: 'shelf, searched with no match', path: '/shelf', open: (p) => p.getByPlaceholder('Search your shelf…').fill('xyznotabook') },
 	{ name: 'add a book', path: '/add' },
 	{
 		name: 'add a book, search results',

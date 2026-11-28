@@ -71,7 +71,7 @@
 	.toast {
 		position: fixed;
 		left: 50%;
-		bottom: max(20px, env(safe-area-inset-bottom));
+		bottom: calc(var(--above-tabbar, 0px) + max(20px, env(safe-area-inset-bottom)));
 		transform: translateX(-50%);
 		z-index: 200;
 		display: flex;

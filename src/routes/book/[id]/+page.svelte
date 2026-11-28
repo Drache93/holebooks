@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { goBack } from "$lib/back";
     import { bookColor } from "$lib/cover";
     import { enhance, deserialize } from "$app/forms";
     import { invalidateAll, goto } from "$app/navigation";
@@ -201,7 +202,7 @@
 <div class="page">
     <!-- ── Nav bar ── -->
     <nav class="topnav">
-        <a href="/" class="back">
+        <a href="/" class="back" onclick={goBack}>
             <svg
                 width="16"
                 height="16"
@@ -217,7 +218,7 @@
                     stroke-linejoin="round"
                 />
             </svg>
-            Shelf
+            Back
         </a>
         <span
             class="status-pill"
@@ -713,7 +714,7 @@
                                         return
                                     }
                                     await update()
-                                    goto('/')
+                                    goto('/shelf')
                                 }}>
                                 <button class="btn-danger btn-sm">Remove</button
                                 >

@@ -32,11 +32,11 @@
 
 <div class="page">
 	<nav class="topnav">
-		<a href="/" class="back">
+		<a href="/settings" class="back">
 			<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 				<path d="M10 13L5 8l5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
 			</svg>
-			Shelf
+			Settings
 		</a>
 		<h1 class="page-title">Devices</h1>
 	</nav>

@@ -6,6 +6,8 @@
     import "../app.css";
     import { provideTheme, type ThemeState } from "$lib/theme";
     import { followBack } from "$lib/back";
+    import Nav from "$lib/Nav.svelte";
+    import { page } from "$app/state";
 
     let { data, children } = $props();
 
@@ -14,8 +16,13 @@
     provideTheme(theme);
     followBack();
 
-    const LIGHT = "#F5F0E6";
-    const DARK = "#17130F";
+    // The sections share one bar; a book, the add form and the library pages
+    // keep their own, with a way back.
+    const SECTIONS = ["/", "/shelf", "/year", "/settings"];
+    const sectioned = $derived(SECTIONS.includes(page.url.pathname));
+
+    const LIGHT = "#F7F8FA";
+    const DARK = "#0F1217";
 </script>
 
 <svelte:head>
@@ -31,12 +38,22 @@
     <title>Holebooks</title>
 </svelte:head>
 
-<div class="app">
+<div class="app" class:sectioned>
+    {#if sectioned}<Nav />{/if}
     {@render children()}
 </div>
 
 <style>
     .app {
         min-height: 100dvh;
+    }
+
+    /* Room under the last thing on a section for the phone's tab bar. */
+    @media (max-width: 719px) {
+        .sectioned {
+            padding-bottom: calc(72px + env(safe-area-inset-bottom));
+            /* Notes at the foot of the screen sit above the tab bar. */
+            --above-tabbar: 64px;
+        }
     }
 </style>

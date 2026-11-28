@@ -296,7 +296,11 @@ export async function deleteBook(db: DB, id: string): Promise<boolean> {
 	return true
 }
 
-export function computeYearStats(books: Book[], year = new Date().getFullYear()): YearStats {
+export function computeYearStats(
+	books: Book[],
+	year = new Date().getFullYear(),
+	goal = 20
+): YearStats {
 	const readThisYear = books.filter(
 		(b) => b.status === 'read' && b.dateRead?.startsWith(String(year))
 	)
@@ -306,6 +310,6 @@ export function computeYearStats(books: Book[], year = new Date().getFullYear())
 		reading: books.filter((b) => b.status === 'reading').length,
 		planned: books.filter((b) => b.status === 'planned').length,
 		pagesRead: readThisYear.reduce((sum, b) => sum + (b.pagesRead ?? b.totalPages ?? 0), 0),
-		goal: 20
+		goal
 	}
 }

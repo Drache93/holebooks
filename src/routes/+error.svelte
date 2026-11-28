@@ -12,7 +12,7 @@
 			? 'It may have been removed, or the link is out of date.'
 			: (page.error?.message ?? 'Try again in a moment.')}
 	</p>
-	<a href="/" class="home">Back to your shelf</a>
+	<a href="/shelf" class="home">Back to your shelf</a>
 </main>
 
 <style>

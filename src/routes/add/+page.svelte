@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goBack } from '$lib/back'
 	import { enhance } from '$app/forms'
 	import type { SubmitFunction } from '@sveltejs/kit'
 	import type { ActionData } from './$types'
@@ -107,11 +108,11 @@
 
 <div class="page">
 	<nav class="topnav">
-		<a href="/" class="back">
+		<a href="/" class="back" onclick={goBack}>
 			<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 				<path d="M10 13L5 8l5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 			</svg>
-			Shelf
+			Back
 		</a>
 		<span class="page-title">Add a book</span>
 	</nav>
