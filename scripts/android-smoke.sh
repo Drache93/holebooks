@@ -12,6 +12,16 @@ wait=${WAIT:-60}
 mkdir -p out
 
 adb wait-for-device
+
+# The emulator may still be starting its own apps (TalkBack among them) when
+# the check runs, and a back press sent then can be lost before it reaches the
+# app: seen in CI as no "back:" in the app's log at all. Wait for the boot to
+# finish, and keep TalkBack, which takes key presses, off.
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 1; done
+echo "accessibility services: $(adb shell settings get secure enabled_accessibility_services | tr -d '\r')"
+adb shell settings put secure enabled_accessibility_services null
+adb shell settings put secure accessibility_enabled 0
+adb shell am force-stop com.google.android.marvin.talkback > /dev/null 2>&1
 adb uninstall "$app" > /dev/null 2>&1
 adb install -r "$apk" || exit 1
 adb logcat -c
@@ -42,6 +52,12 @@ if [ -n "$pid" ]; then
   i=0
   while [ $i -lt 20 ]; do
     if [ -z "$(adb shell pidof $app | tr -d '\r')" ]; then closed=yes; break; fi
+    # The app logs every back press it gets. None after 5 seconds means the
+    # press never reached it, so press again; that's the emulator, not the app.
+    if [ $i -eq 5 ] && ! adb logcat -d --pid="$pid" | grep -q 'back:'; then
+      echo "--- the app didn't get the back press; pressing again"
+      adb shell input keyevent KEYCODE_BACK
+    fi
     sleep 1
     i=$((i + 1))
   done
