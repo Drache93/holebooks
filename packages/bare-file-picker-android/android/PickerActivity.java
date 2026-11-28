@@ -2,7 +2,11 @@ package bare.file.picker.android;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
+import android.provider.MediaStore;
+import java.io.File;
+import java.io.FileInputStream;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
@@ -16,6 +20,7 @@ import java.io.InputStream;
 // a pick needs an activity to get its result.
 public class PickerActivity extends Activity {
   private static final int PICK = 1;
+  private static final int CAPTURE = 2;
   // Bigger than any library file, small enough to hold in memory.
   private static final int MAX = 64 * 1024 * 1024;
 
@@ -25,6 +30,11 @@ public class PickerActivity extends Activity {
     // Recreated, say on a rotation: the chooser is already open, and its result
     // comes to this one.
     if (saved != null) return;
+
+    if (PickerBridge.camera()) {
+      capture();
+      return;
+    }
 
     String[] types = PickerBridge.types();
     Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -40,9 +50,37 @@ public class PickerActivity extends Activity {
     }
   }
 
+  // The camera app writes its photo to CaptureProvider's file, lent to it
+  // for writing.
+  private void capture() {
+    File file = CaptureProvider.file(this);
+    file.delete();
+    Uri uri = CaptureProvider.uri(this);
+
+    Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+    intent.putExtra(MediaStore.EXTRA_OUTPUT, uri);
+    intent.setClipData(ClipData.newRawUri("", uri));
+    intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+    try {
+      startActivityForResult(intent, CAPTURE);
+    } catch (ActivityNotFoundException e) {
+      PickerBridge.failed("No camera app here");
+      finish();
+    } catch (SecurityException e) {
+      PickerBridge.failed(e.toString());
+      finish();
+    }
+  }
+
   @Override
   protected void onActivityResult(int request, int result, Intent intent) {
     super.onActivityResult(request, result, intent);
+    if (request == CAPTURE) {
+      captured(result);
+      finish();
+      return;
+    }
     if (request != PICK) return;
 
     Uri uri = intent == null ? null : intent.getData();
@@ -58,6 +96,23 @@ public class PickerActivity extends Activity {
     finish();
   }
 
+  private void captured(int result) {
+    File file = CaptureProvider.file(this);
+    try {
+      if (result != RESULT_OK || file.length() == 0) {
+        PickerBridge.cancelled();
+        return;
+      }
+      try (InputStream in = new FileInputStream(file)) {
+        PickerBridge.picked(CaptureProvider.NAME, read(in));
+      }
+    } catch (Exception e) {
+      PickerBridge.failed(e.toString());
+    } finally {
+      file.delete();
+    }
+  }
+
   private String name(Uri uri) {
     try (Cursor cursor =
         getContentResolver().query(uri, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
@@ -70,14 +125,18 @@ public class PickerActivity extends Activity {
   private byte[] read(Uri uri) throws IOException {
     try (InputStream in = getContentResolver().openInputStream(uri)) {
       if (in == null) throw new IOException("The file couldn't be opened");
-      ByteArrayOutputStream out = new ByteArrayOutputStream();
-      byte[] buffer = new byte[64 * 1024];
-      int n;
-      while ((n = in.read(buffer)) != -1) {
-        out.write(buffer, 0, n);
-        if (out.size() > MAX) throw new IOException("The file is too big");
-      }
-      return out.toByteArray();
+      return read(in);
     }
+  }
+
+  private static byte[] read(InputStream in) throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    byte[] buffer = new byte[64 * 1024];
+    int n;
+    while ((n = in.read(buffer)) != -1) {
+      out.write(buffer, 0, n);
+      if (out.size() > MAX) throw new IOException("The file is too big");
+    }
+    return out.toByteArray();
   }
 }

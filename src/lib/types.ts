@@ -15,6 +15,8 @@ export interface Book {
 	notes?: string
 	isbn?: string
 	coverUrl?: string
+	// When the cover image last changed (ms), so its address changes with it.
+	coverVersion?: number
 	dateStarted?: string
 }
 

@@ -10,3 +10,7 @@ export function pickerAvailable() {
 export function pickFile(types) {
   return pick({ types })
 }
+
+export function takePhoto() {
+  return pick.capture()
+}

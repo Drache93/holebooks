@@ -89,7 +89,8 @@ function toBook(raw: unknown, index: number): ExportedBook {
 		rating: rating && rating >= 1 && rating <= 5 ? rating : undefined,
 		notes: text(r.notes),
 		isbn: text(r.isbn),
-		coverUrl: text(r.coverUrl)
+		coverUrl: text(r.coverUrl),
+		coverVersion: count(r.coverVersion)
 	}
 
 	const cover = r.cover as Record<string, unknown> | undefined

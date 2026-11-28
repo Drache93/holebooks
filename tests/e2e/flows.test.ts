@@ -83,3 +83,24 @@ test('the shelf search finds by author as well as title', async ({ page }) => {
 		{ useInnerText: true }
 	)
 })
+
+test('add a book with no art, give it a photo for a cover, see it on the shelf', async ({ page }) => {
+	const name = title('Bloody Dangerous')
+	await page.goto('/add')
+	await page.getByLabel('Title *').fill(name)
+	await page.getByLabel('Author *').fill('Jack Bryan')
+	await page.getByRole('button', { name: 'Add to shelf' }).click()
+	await expect(page.locator('.hero .cover-initials')).toBeVisible()
+
+	// The chooser opens from the button; the photo is what comes back.
+	const chooser = page.waitForEvent('filechooser')
+	await page.getByText('Add cover').click()
+	await (await chooser).setFiles('tests/fixtures/cover-photo.jpg')
+	await expect(page.locator('.hero .cover-photo')).toBeVisible()
+	await expect(page.getByText('Change cover')).toBeVisible()
+
+	await page.getByRole('link', { name: 'Shelf' }).click()
+	const tile = page.locator('.tile', { hasText: name })
+	await expect(tile.locator('.cover-photo')).toBeVisible()
+	await expect(tile.locator('.cover-initials')).toHaveCount(0)
+})

@@ -196,6 +196,7 @@
                                     title={book.title}
                                     color={c}
                                     coverUrl={book.coverUrl}
+                                    coverVersion={book.coverVersion}
                                     bookId={book.id}
                                 />
                             </div>
@@ -262,6 +263,7 @@
                                             title={book.title}
                                             color={c}
                                             coverUrl={book.coverUrl}
+                                            coverVersion={book.coverVersion}
                                             bookId={book.id}
                                             small
                                         />
@@ -315,6 +317,7 @@
                                     title={book.title}
                                     color={c}
                                     coverUrl={book.coverUrl}
+                                    coverVersion={book.coverVersion}
                                     bookId={book.id}
                                     small
                                 />

@@ -6,3 +6,7 @@ export function pickerAvailable() {
 export async function pickFile() {
   throw new Error('No file picker here')
 }
+
+export async function takePhoto() {
+  throw new Error('No camera here')
+}

@@ -13,5 +13,7 @@
     </activity>
     <!-- The file chooser for imports, from packages/bare-file-picker-android. -->
     <activity android:name="bare.file.picker.android.PickerActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    <!-- Where the camera writes a cover photo it takes, from the same package. -->
+    <provider android:name="bare.file.picker.android.CaptureProvider" android:authorities="${identifier}.picker.capture" android:exported="false" android:grantUriPermissions="true" />
   </application>
 </manifest>

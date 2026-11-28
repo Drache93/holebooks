@@ -157,6 +157,17 @@ bare_file_picker_android_open(js_env_t *env, js_callback_info_t *info) {
   return undefined(env);
 }
 
+// capture(): take a photo with the camera app.
+static js_value_t *
+bare_file_picker_android_capture(js_env_t *env, js_callback_info_t *info) {
+  WITH_JNI
+
+  jni->CallStaticVoidMethod(bridge_class_ref, bridge_method(jni, "capture", "()V"));
+  rethrow(env, jni);
+
+  return undefined(env);
+}
+
 // state(): where the last pick is, as PickerBridge numbers it.
 static js_value_t *
 bare_file_picker_android_state(js_env_t *env, js_callback_info_t *info) {
@@ -256,6 +267,7 @@ bare_file_picker_android_exports(js_env_t *env, js_value_t *exports) {
   }
 
   V("open", bare_file_picker_android_open)
+  V("capture", bare_file_picker_android_capture)
   V("state", bare_file_picker_android_state)
   V("name", bare_file_picker_android_name)
   V("error", bare_file_picker_android_error)
