@@ -80,6 +80,11 @@ group('planImport', () => {
 		expect(plan.creates[0].notes).toBe('second')
 	})
 
+	test('two copies of a book with their own ids are both kept, as an export holds them', () => {
+		const plan = planImport([], parseLibrary('[{"id":"x","title":"A","author":"B"},{"id":"y","title":"A","author":"B"}]'))
+		expect(plan.creates.map((b) => b.id)).toEqual(['x', 'y'])
+	})
+
 	test('bookKey ignores case and spacing', () => {
 		expect(bookKey({ title: ' Foundation  and Empire', author: 'Isaac Asimov' })).toBe(
 			bookKey({ title: 'foundation and empire', author: 'ISAAC ASIMOV ' })
