@@ -65,6 +65,8 @@ The Build workflow also installs the APK on an Android emulator, opens it, press
 
 Android's back button and edge swipe come from `bare-navigation-android` (as in ekho), wired in the adapter patch (`files/lib/back.js`): each press goes to the page over `/__back`, and `src/lib/back.ts` goes back in the page's history, or closes the app from the first page. The patch also closes the server, its connections and the app's storage when Bare exits, since Bare can't end while anything is left open. The macOS build defers `bare-navigation-android`, which is Android only.
 
+The Build and Release workflows also open the macOS app (`scripts/desktop-smoke.sh`) and fail unless its window is shown. The adapter patch puts the web view inside a plain view, because bare-native 0.3.8 on macOS reads safe-area insets from the window's content view, which a WebKit web view doesn't have; v0.9.1 threw there and showed only a Dock icon.
+
 ## Coverage
 
 `npm run test:unit` prints coverage and writes `coverage/index.html`. It fails below 90% of lines, statements and functions and 80% of branches, over `src/lib` and the server routes. Svelte components aren't counted there; Playwright covers them.
