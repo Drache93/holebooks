@@ -90,6 +90,9 @@ jobs:
           fi
       - name: Build
         run: scripts/build-android.sh $SIGN
+      # Never publish an APK that can't load its own addons: it crashes on start.
+      - name: Addons load on the APK's Bare
+        run: node scripts/check-addons.js out/holebooks-android-arm64/Holebooks.apk
       - name: Publish release
         # Creating the release creates the tag on the merged commit.
         run: |

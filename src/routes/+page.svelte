@@ -501,7 +501,7 @@
     }
     .library-link {
         font-size: 0.85rem;
-        color: var(--text-3);
+        color: var(--text-2);
         text-decoration: underline;
         text-underline-offset: 3px;
     }
