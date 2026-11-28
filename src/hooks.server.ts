@@ -10,7 +10,7 @@ import { parseTheme } from '$lib/theme'
 const g = globalThis as unknown as { __holebooks_app?: HolebooksApp }
 
 if (!building && !g.__holebooks_app) {
-	g.__holebooks_app = createApp()
+	g.__holebooks_app = createApp(process.env.HOLEBOOKS_DIR || undefined)
 	g.__holebooks_app
 		.ready()
 		.then(() => console.log('holebooks ready'))

@@ -2,7 +2,7 @@
 // This file must NOT have import/export so it stays ambient (global scope).
 
 declare module 'bare-storage' {
-	const storage: { persistent(): string }
+	const storage: { persistent(): string; ephemeral(): string }
 	export = storage
 }
 

@@ -1,19 +1,6 @@
-import type { Book, BookStatus, YearStats } from '$lib/types'
-import type { DB } from '$lib/server/app'
-
-let _fetchImpl: typeof fetch | null = null
-
-async function outboundFetch(url: string, init?: RequestInit): Promise<Response> {
-	if (!_fetchImpl) {
-		if (typeof globalThis.fetch === 'function') {
-			_fetchImpl = globalThis.fetch
-		} else {
-			const m = await import('bare-fetch' as string) as { default: typeof fetch }
-			_fetchImpl = m.default
-		}
-	}
-	return _fetchImpl(url, init as Parameters<typeof fetch>[1]) as Promise<Response>
-}
+import type { Book, BookStatus, YearStats } from '../types.ts'
+import type { DB } from './app.ts'
+import { outboundFetch } from './fetch.ts'
 
 export async function cacheCoverImage(db: DB, bookId: string, coverUrl: string): Promise<void> {
 	try {
