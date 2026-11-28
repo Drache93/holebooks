@@ -26,10 +26,12 @@ test.describe('Book detail — navigation', () => {
 		await expect(page.locator('.status-pill.reading')).toHaveText('Reading')
 	})
 
-	test('an unknown book shows a not-found page', async ({ page }) => {
+	test('an unknown book says so, with a way back to the shelf', async ({ page }) => {
 		const res = await page.goto('/book/no-such-book')
 		expect(res?.status()).toBe(404)
-		await expect(page.getByText('Book not found')).toBeVisible()
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('This book isn’t on your shelf')
+		await page.getByRole('link', { name: 'Back to your shelf' }).click()
+		await expect(page).toHaveURL('/')
 	})
 })
 
@@ -97,7 +99,7 @@ test.describe('Book detail — mark as finished', () => {
 		await page.reload()
 		await expect(page.locator('.status-pill.read')).toBeVisible()
 		await expect(page.locator('.stars-row .star.on')).toHaveCount(4)
-		await expect(page.locator('.hero-date')).toContainText('Finished')
+		await expect(page.locator('.hero-date', { hasText: 'Finished' })).toBeVisible()
 	})
 
 	test('a different finish date can be set', async ({ page }) => {
@@ -105,7 +107,7 @@ test.describe('Book detail — mark as finished', () => {
 		await page.getByRole('button', { name: 'Set a different date' }).click()
 		await page.locator('input[name="dateRead"]').fill('2026-02-14')
 		await page.getByRole('button', { name: 'Mark as finished' }).click()
-		await expect(page.locator('.hero-date')).toHaveText('Finished 2026-02-14')
+		await expect(page.locator('.hero-date', { hasText: 'Finished' })).toHaveText('Finished 2026-02-14')
 	})
 
 	test('a finished book\'s rating can be changed', async ({ page }) => {
@@ -127,8 +129,7 @@ test.describe('Book detail — notes', () => {
 		await expect(page.locator('.notes-ta')).toHaveValue('A really good book.')
 	})
 
-	// Bug: emptying the box and saving says "Saved", but the old notes come back.
-	test.fail('emptied notes stay empty', async ({ page }) => {
+	test('emptied notes stay empty', async ({ page }) => {
 		await openBook(page, { title: title('Clear notes') })
 		await page.locator('.notes-ta').fill('Delete me')
 		await page.getByRole('button', { name: 'Save notes' }).click()
@@ -150,10 +151,29 @@ test.describe('Book detail — start and stop', () => {
 		await expect(page.locator('.status-pill.reading')).toBeVisible()
 	})
 
-	test('a book being read can be paused back to want to read', async ({ page }) => {
-		await openBook(page, { title: title('Pause') })
+	test('pausing keeps your page for when you start again', async ({ page }) => {
+		await openBook(page, { title: title('Pause'), totalPages: 200 })
+		await page.getByRole('button', { name: '+25', exact: true }).click()
+		await expect(page.locator('.prog-n')).toHaveText('25')
 		await page.getByRole('button', { name: 'Stop reading' }).click()
 		await expect(page.locator('.status-pill.planned')).toHaveText('Want to read')
+		await page.getByRole('button', { name: 'Start reading' }).click()
+		await expect(page.locator('.prog-n')).toHaveText('25')
+	})
+
+	test('a finished book can be read again', async ({ page }) => {
+		await openBook(page, { title: title('Again'), status: 'read' })
+		await page.getByRole('button', { name: 'Start again' }).click()
+		await expect(page.locator('.status-pill.reading')).toBeVisible()
+		await expect(page.locator('.prog-n')).toHaveText('0')
+	})
+
+	test('a finished book\'s date can be changed in its details', async ({ page }) => {
+		await openBook(page, { title: title('Redate'), status: 'read' })
+		await page.locator('.expand-toggle').click()
+		await page.getByLabel('Finished on').fill('2025-06-01')
+		await page.getByRole('button', { name: 'Save changes' }).click()
+		await expect(page.locator('.hero-date')).toHaveText('Finished 2025-06-01')
 	})
 })
 

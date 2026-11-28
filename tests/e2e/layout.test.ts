@@ -53,13 +53,9 @@ const layoutProblems = (page: Page) =>
 		return [...new Set(problems)]
 	})
 
-// Cut off today, each a UX gap in the report. Fix one and its test starts
-// passing, which Playwright reports as a failure until its line goes.
-// Up to 390px the shelf's stats row (counts and the theme button) is wider
-// than the screen: the page scrolls sideways and the theme button is cut.
-const KNOWN = new Set(
-	[320, 360, 390].flatMap((w) => [`${w} shelf`, `${w} shelf, searched with no match`])
-)
+// Screens cut off while a fix is pending, as `${width} ${screen name}`.
+// Fixing one makes its test fail here: then delete its line.
+const KNOWN = new Set<string>([])
 
 for (const width of WIDTHS) {
 	test.describe(`${width}px`, () => {
@@ -77,9 +73,7 @@ for (const width of WIDTHS) {
 	})
 }
 
-// UX gap: a long word in a title (no break opportunity) pushes the book page
-// to 457px on a 320px screen.
-test.fail('a very long title and author still fit on a phone', async ({ page }) => {
+test('a very long title and author still fit on a phone', async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 800 })
 	const res = await page.request.post('/add', {
 		multipart: {

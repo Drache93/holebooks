@@ -130,16 +130,21 @@ describe('add a book', () => {
 		expect(book?.progress).toBe(100)
 	})
 
-	// Bug: a book added as "Already read" has no finish date, so it is on no
-	// shelf at all: not reading, not planned, and not in any year.
-	test.fails('a book added as "Already read" shows on the shelf', async () => {
+	test('a book added as "Already read" shows on the shelf', async () => {
 		await thrown(() => addForm({ title: 'Vanished', author: 'A', status: 'read' }))
 		const s = await shelf()
 		expect([...s.reading, ...s.read, ...s.planned].map((b) => b.title)).toContain('Vanished')
 	})
 
-	// UX gap: "Currently reading" doesn't record when you started.
-	test.fails('a book added as "Currently reading" is started today', async () => {
+	test('"Already read" takes the finish date given, and counts its pages', async () => {
+		const err = await thrown(() => addForm({ title: 'T', author: 'A', status: 'read', totalPages: 300, dateRead: '2024-03-03' }))
+		const book = await getBook(ctx.app.db!, (err as { location: string }).location.split('/').pop()!)
+		expect(book?.dateRead).toBe('2024-03-03')
+		expect(book?.pagesRead).toBe(300)
+		expect((await shelf('?year=2024')).stats.pagesRead).toBe(300)
+	})
+
+	test('a book added as "Currently reading" is started today', async () => {
 		const err = await thrown(() => addForm({ title: 'T', author: 'A', status: 'reading' }))
 		const book = await getBook(ctx.app.db!, (err as { location: string }).location.split('/').pop()!)
 		expect(book?.dateStarted).toBe(new Date().toISOString().slice(0, 10))
