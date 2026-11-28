@@ -9,7 +9,8 @@
       "types": "./index.d.ts",
       "android": "./android.js",
       "default": "./default.js"
-    }
+    },
+    "./tree": "./tree.js"
   },
   "dependencies": {
     "bare-file-picker-android": "file:../bare-file-picker-android"

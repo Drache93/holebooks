@@ -110,3 +110,13 @@ declare module 'hyperdb' {
 	}
 	export = HyperDB
 }
+
+declare module 'localdrive' {
+	export default class Localdrive {
+		constructor(root: string, opts?: object)
+		get(key: string): Promise<Uint8Array | null>
+		put(key: string, data: Uint8Array): Promise<void>
+		list(folder?: string, opts?: object): AsyncIterable<{ key: string }>
+		close(): Promise<void>
+	}
+}

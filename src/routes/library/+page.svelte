@@ -1,8 +1,54 @@
 <script lang="ts">
 	import type { PageProps } from './$types'
 	import { enhance } from '$app/forms'
+	import type { FolderStatus } from '$lib/server/folder'
+	import type { ZipStatus } from '$lib/server/zip'
 
 	let { data, form }: PageProps = $props()
+
+	// The folder copy and the backup zip, as the server last said; polled while
+	// either is working, so the page shows how far each has got.
+	let live = $state<{ folder: FolderStatus; zip: ZipStatus | null } | null>(null)
+	const folder = $derived(live?.folder ?? data.folder)
+	const zip = $derived(live?.zip ?? data.zip)
+	const working = $derived(folder.state === 'syncing' || zip?.state === 'packing' || zip?.state === 'saving')
+	// Set when this page asked for a zip, so it downloads it once, when ready.
+	let wanted = $state(false)
+	let saving = $state(false)
+
+	$effect(() => {
+		if (!working && !wanted) return
+		const timer = setTimeout(async () => {
+			const res = await fetch('/api/backup')
+			if (res.ok) live = await res.json()
+		}, 400)
+		return () => clearTimeout(timer)
+	})
+
+	$effect(() => {
+		if (!wanted || zip?.state === 'packing' || zip?.state === 'saving') return
+		wanted = false
+		if (zip?.state === 'ready') {
+			const a = document.createElement('a')
+			a.href = '/api/backup/zip'
+			a.download = zip.name
+			a.click()
+		}
+	})
+
+	// After a form posts, the page's data is fresh: polled status gives way to it.
+	const fresh = () => async ({ update }: { update: (opts?: { reset?: boolean }) => Promise<void> }) => {
+		await update({ reset: false })
+		live = null
+	}
+
+	function percent(done: number, total: number) {
+		return total ? Math.round((done / total) * 100) : 0
+	}
+
+	function time(ms: number) {
+		return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+	}
 
 	// The phone's web view can't save downloads or pick files, so the file can also be
 	// copied and pasted as text.
@@ -42,17 +88,99 @@
 
 	<div class="body">
 		<div class="body-inner">
-			<section class="card" aria-labelledby="export-h">
-				<h2 id="export-h" class="card-label">Export library</h2>
+			<section class="card" aria-labelledby="folder-h">
+				<h2 id="folder-h" class="card-label">Keep a copy in a folder</h2>
 				<p class="hint">
-					Saves all {data.count} books as one file: status, pages, dates, ratings, notes and covers.
+					All {data.count} books, as files you can see and back up with anything else: each book as JSON,
+					each cover as an image. The copy is kept up to date as the library changes.
 				</p>
+				{#if folder.path}
+					<p class="folder-path"><span class="folder-label">Folder</span> <code>{folder.path}</code></p>
+					{#if folder.state === 'syncing'}
+						<div class="progress" role="status">
+							<span>Copying {folder.done} of {folder.total} files…</span>
+							<progress max="100" value={percent(folder.done, folder.total)}></progress>
+						</div>
+					{:else if folder.state === 'failed'}
+						<p class="msg error folder-msg" role="alert">Couldn’t write to the folder: {folder.error}</p>
+					{:else if folder.lastSynced}
+						<p class="msg ok folder-msg" role="status">Up to date, last copied at {time(folder.lastSynced)}</p>
+					{/if}
+					<div class="row">
+						<form method="POST" action="?/syncFolder" use:enhance={fresh}>
+							<button class="btn sync-btn" disabled={folder.state === 'syncing'}>Copy now</button>
+						</form>
+						<form method="POST" action="?/stopFolder" use:enhance={fresh}>
+							<button class="btn quiet stop-btn">Stop keeping a copy</button>
+						</form>
+					</div>
+				{:else}
+					<form
+						method="POST"
+						action="?/folder"
+						class="stack"
+						use:enhance={fresh}
+					>
+						{#if data.canPick}
+							<button class="btn primary folder-btn">Choose a folder</button>
+						{:else}
+							<label class="field">
+								<span>Folder</span>
+								<input name="path" class="text-input folder-input" value={data.defaultFolder} spellcheck="false" autocomplete="off" />
+							</label>
+							<p class="hint small">The copy goes in a Holebooks folder inside it.</p>
+							<button class="btn primary folder-btn">Keep a copy here</button>
+						{/if}
+					</form>
+				{/if}
+				{#if form && 'folderMessage' in form}
+					<p class="msg error" role="alert">{form.folderMessage}</p>
+				{/if}
+			</section>
+
+			<section class="card" aria-labelledby="export-h">
+				<h2 id="export-h" class="card-label">Download a backup</h2>
+				<p class="hint">One zip of everything, to keep or move to another device.</p>
 				<div class="row">
-					<a href="/api/library" download class="btn primary export-btn">Download file</a>
+					<form
+						method="POST"
+						action="?/zip"
+						use:enhance={() => {
+							saving = true
+							return async ({ update }) => {
+								await update({ reset: false })
+								saving = false
+								wanted = true
+								live = null
+							}
+						}}
+					>
+						<button class="btn primary export-btn" disabled={saving || zip?.state === 'packing' || zip?.state === 'saving'}>
+							{data.canPick ? 'Save backup' : 'Download backup'}
+						</button>
+					</form>
 					<button type="button" class="btn copy-btn" onclick={copyFile}>
 						{copied ? 'Copied' : 'Copy as text'}
 					</button>
 				</div>
+				{#if zip?.state === 'packing'}
+					<div class="progress" role="status">
+						<span>Packing {zip.done} of {zip.total} books…</span>
+						<progress max="100" value={percent(zip.done, zip.total)}></progress>
+					</div>
+				{:else if zip?.state === 'saving'}
+					<p class="msg zip-msg" role="status">Choose where to save it…</p>
+				{:else if zip?.state === 'saved'}
+					<p class="msg ok zip-msg" role="status">Saved {zip.name}</p>
+				{:else if zip?.state === 'ready'}
+					<p class="msg ok zip-msg" role="status">
+						Made {zip.name}. <a href="/api/backup/zip" download={zip.name}>Download it again</a>
+					</p>
+				{:else if zip?.state === 'cancelled'}
+					<p class="msg zip-msg" role="status">Not saved</p>
+				{:else if zip?.state === 'failed'}
+					<p class="msg error zip-msg" role="alert">The backup stopped: {zip.error}</p>
+				{/if}
 				{#if exported}
 					<textarea class="file-text export-text" readonly rows="6" onfocus={(e) => e.currentTarget.select()}
 						>{exported}</textarea
@@ -118,7 +246,7 @@
 								<input
 									type="file"
 									name="file"
-									accept="application/json,.json"
+									accept="application/json,.json,application/zip,.zip"
 									class="file-input"
 									aria-labelledby="file-label"
 									onchange={(e) => (chosen = e.currentTarget.files?.[0]?.name ?? '')}
@@ -140,6 +268,11 @@
 						{busy ? 'Importing…' : 'Import'}
 					</button>
 				</form>
+				{#if folder.path}
+					<form method="POST" action="?/restoreFolder" use:enhance class="row">
+						<button class="btn restore-btn">Restore from the folder</button>
+					</form>
+				{/if}
 
 				{#if form && 'message' in form}
 					<p class="msg error" role="alert">{form.message}</p>
@@ -150,6 +283,74 @@
 </div>
 
 <style>
+	.progress {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		font-size: 0.875rem;
+		color: var(--text-2);
+	}
+
+	.progress progress {
+		width: 100%;
+		height: 8px;
+		accent-color: var(--accent);
+	}
+
+	.folder-path {
+		font-size: 0.875rem;
+		color: var(--text-2);
+		overflow-wrap: anywhere;
+	}
+
+	.folder-label {
+		font-weight: 600;
+		margin-right: 4px;
+	}
+
+	.folder-path code {
+		font-family: ui-monospace, monospace;
+		color: var(--text);
+	}
+
+	.text-input {
+		width: 100%;
+		padding: 10px 12px;
+		border: 1px solid var(--border);
+		border-radius: var(--r-sm);
+		background: var(--surface-2);
+		color: var(--text);
+		font: inherit;
+		font-size: 0.875rem;
+		font-family: ui-monospace, monospace;
+	}
+
+	.text-input:focus {
+		outline: none;
+		border-color: var(--accent);
+		box-shadow: 0 0 0 3px var(--accent-dim);
+	}
+
+	.hint.small {
+		font-size: 0.8rem;
+		margin-top: -6px;
+	}
+
+	.btn.quiet {
+		background: transparent;
+		color: var(--text-2);
+	}
+
+	.msg {
+		background: var(--surface-2);
+		color: var(--text-2);
+	}
+
+	.msg.ok a {
+		color: var(--accent);
+		font-weight: 600;
+	}
+
 	.page {
 		min-height: 100dvh;
 		background: var(--bg);

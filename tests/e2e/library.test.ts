@@ -1,5 +1,8 @@
 // Flow tests for backing up and restoring the library through the app.
 import type { Page } from '@playwright/test'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { test, expect } from './fixtures.ts'
 
 const run = Date.now().toString(36)
@@ -23,7 +26,8 @@ test.describe('Library — export', () => {
 		await page.goto('/')
 		await page.locator('.library-link').click()
 		await expect(page).toHaveURL('/library')
-		await expect(page.getByRole('heading', { name: 'Export library' })).toBeVisible()
+		await expect(page.getByRole('heading', { name: 'Keep a copy in a folder' })).toBeVisible()
+		await expect(page.getByRole('heading', { name: 'Download a backup' })).toBeVisible()
 		await expect(page.getByRole('heading', { name: 'Import from file' })).toBeVisible()
 	})
 
@@ -40,10 +44,23 @@ test.describe('Library — export', () => {
 		for (const t of onShelf) expect(titles).toContain(t.trim())
 	})
 
-	test('Download file saves the library', async ({ page }) => {
+	test('Download backup packs a zip, shows how far it got, and downloads it', async ({ page }) => {
 		await page.goto('/library')
+		await page.waitForLoadState('networkidle')
 		const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.export-btn').click()])
-		expect(download.suggestedFilename()).toMatch(/^holebooks-.*\.json$/)
+		expect(download.suggestedFilename()).toMatch(/^holebooks-.*\.zip$/)
+		await expect(page.locator('.zip-msg')).toContainText(/Made holebooks-.*\.zip/)
+	})
+
+	test('a downloaded backup zip imports back', async ({ page }) => {
+		await page.goto('/library')
+		await page.waitForLoadState('networkidle')
+		const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.export-btn').click()])
+		const zip = fs.readFileSync(await download.path())
+		await page.locator('.file-input').setInputFiles({ name: download.suggestedFilename(), mimeType: 'application/zip', buffer: zip })
+		await expect(page.locator('.picker-name')).toHaveText(/\.zip$/)
+		await page.locator('.import-btn').click()
+		await expectImported(page, /Updated \d+ books/)
 	})
 
 	test('Copy as text shows the file to copy by hand', async ({ page }) => {
@@ -178,6 +195,29 @@ test.describe('Library — covers', () => {
 		await expect(page.locator('.covers-msg')).toContainText(/Found \d+ covers?\./)
 		const file = await (await request.get('/api/library')).json()
 		expect(file.books.find((b: { title: string }) => b.title === t)?.coverUrl).toMatch(/\/b\/id\/42-M\.jpg$/)
+	})
+})
+
+test.describe('Library — a copy in a folder', () => {
+	test('keeps the library in a folder, says it is up to date, and stops', async ({ page }) => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'holebooks-e2e-folder-'))
+		try {
+			await page.goto('/library')
+			await page.waitForLoadState('networkidle')
+			await expect(page.locator('.folder-input')).toHaveValue(/Documents$/)
+			await page.locator('.folder-input').fill(dir)
+			await page.locator('.folder-btn').click()
+			await expect(page.locator('.folder-path code')).toHaveText(path.join(dir, 'Holebooks'))
+			await expect(page.locator('.folder-msg')).toContainText('Up to date')
+			const books = fs.readdirSync(path.join(dir, 'Holebooks', 'books'))
+			expect(books.length).toBeGreaterThan(0)
+
+			await page.locator('.stop-btn').click()
+			await expect(page.locator('.folder-input')).toBeVisible()
+			expect(fs.readdirSync(path.join(dir, 'Holebooks', 'books'))).toEqual(books)
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true })
+		}
 	})
 })
 

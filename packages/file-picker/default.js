@@ -10,3 +10,11 @@ export async function pickFile() {
 export async function takePhoto() {
   throw new Error('No camera here')
 }
+
+export async function saveFile() {
+  throw new Error('No save screen here')
+}
+
+export async function pickFolder() {
+  throw new Error('No folder chooser here')
+}

@@ -168,6 +168,49 @@ bare_file_picker_android_capture(js_env_t *env, js_callback_info_t *info) {
   return undefined(env);
 }
 
+// save(name, type, data): show the save screen, and write data, an
+// ArrayBuffer, to the file chosen.
+static js_value_t *
+bare_file_picker_android_save(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 3;
+  js_value_t *argv[3];
+  err = js_get_callback_info(env, info, &argc, argv, NULL, NULL);
+  assert(err == 0);
+
+  void *data;
+  size_t len;
+  err = js_get_arraybuffer_info(env, argv[2], &data, &len);
+  assert(err == 0);
+
+  WITH_JNI
+
+  jstring name = to_jstring(env, jni, argv[0]);
+  jstring type = to_jstring(env, jni, argv[1]);
+  jbyteArray bytes = jni->NewByteArray((jsize) len);
+  jni->SetByteArrayRegion(bytes, 0, (jsize) len, (const jbyte *) data);
+
+  jni->CallStaticVoidMethod(bridge_class_ref, bridge_method(jni, "save", "(Ljava/lang/String;Ljava/lang/String;[B)V"), name, type, bytes);
+  jni->DeleteLocalRef(bytes);
+  jni->DeleteLocalRef(type);
+  jni->DeleteLocalRef(name);
+  rethrow(env, jni);
+
+  return undefined(env);
+}
+
+// folder(): choose a folder.
+static js_value_t *
+bare_file_picker_android_folder(js_env_t *env, js_callback_info_t *info) {
+  WITH_JNI
+
+  jni->CallStaticVoidMethod(bridge_class_ref, bridge_method(jni, "folder", "()V"));
+  rethrow(env, jni);
+
+  return undefined(env);
+}
+
 // state(): where the last pick is, as PickerBridge numbers it.
 static js_value_t *
 bare_file_picker_android_state(js_env_t *env, js_callback_info_t *info) {
@@ -268,6 +311,8 @@ bare_file_picker_android_exports(js_env_t *env, js_value_t *exports) {
 
   V("open", bare_file_picker_android_open)
   V("capture", bare_file_picker_android_capture)
+  V("save", bare_file_picker_android_save)
+  V("folder", bare_file_picker_android_folder)
   V("state", bare_file_picker_android_state)
   V("name", bare_file_picker_android_name)
   V("error", bare_file_picker_android_error)
