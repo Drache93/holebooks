@@ -54,13 +54,9 @@ The Bare runtime inside the APK comes from bare-native (through `bare-ndk`), not
 
 `npm run test:addons` reads every addon's prebuilt Android binary and checks each function it needs from the runtime against what bare-ndk's `libbare.so` exports. The Build and Release workflows run the same check on the built APK, so a release that would crash is never published.
 
-When it fails, pin the addon (or whatever pulls it in) to the newest version that passes. Today that's:
+When it fails, pin the addon (or whatever pulls it in) to the newest version that passes, with `overrides` in `package.json`.
 
-- `overrides` in `package.json`: `bare-assert` 1.2 for bare-crypto and sodium-native, and `bare-type` 1.1 for bare-inspect. The tests keep `bare-assert` 1.3, which bare-tap needs and which only runs on the `bare` CLI.
-- `bare-fetch` 3.0.1 exactly: 3.0.2 and later add `bare-performance`, which needs Bare 1.27.
-- `bare-module` 6.3: 6.4 needs Bare functions newer than 1.25.
-
-These pins go once the app is on bare-native 0.3 (Bare 1.38), which needs a sveltekit-adapter-bare built for it: 0.2 calls `webView.loadURL()`, which 0.3 replaced with `webView.url`, and the adapter's 1.0.0 on npm depends on a local folder and can't be installed.
+The app is on bare-native 0.3 (Bare 1.38), like ekho. sveltekit-adapter-bare 0.2 was written for bare-native 0.1, so `patches/sveltekit-adapter-bare+0.2.0.patch` (applied by patch-package after every install) moves its window code to 0.3: the page is set with `webView.url`, the inspector with `webView.inspectable`, and the window is shown. Drop the patch once the adapter supports 0.3 itself.
 
 ## Coverage
 

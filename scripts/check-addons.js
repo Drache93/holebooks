@@ -66,7 +66,13 @@ function fromApk(file) {
 // out. That's more than bare-build bundles, never less.
 function fromNodeModules() {
   const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'))
-  const runtime = path.join('node_modules', 'bare-ndk', 'prebuilds', HOST, 'libbare.so')
+  // bare-ndk sits under bare-native when npm can't hoist it.
+  const runtime = [
+    path.join('node_modules', 'bare-native', 'node_modules', 'bare-ndk'),
+    path.join('node_modules', 'bare-ndk')
+  ]
+    .map((dir) => path.join(dir, 'prebuilds', HOST, 'libbare.so'))
+    .find((file) => fs.existsSync(file))
   const addons = []
 
   for (const [dir, entry] of Object.entries(lock.packages)) {
