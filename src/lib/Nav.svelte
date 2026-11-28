@@ -31,7 +31,7 @@
 </script>
 
 {#snippet gear()}
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3h3.4l.5 2.4a7 7 0 0 1 1.7 1l2.3-.8 1.7 2.9-1.8 1.6a7 7 0 0 1 0 2l1.8 1.6-1.7 2.9-2.3-.8a7 7 0 0 1-1.7 1l-.5 2.4h-3.4l-.5-2.4a7 7 0 0 1-1.7-1l-2.3.8-1.7-2.9 1.8-1.6a7 7 0 0 1 0-2L4.1 8.5l1.7-2.9 2.3.8a7 7 0 0 1 1.7-1z" /><circle cx="12" cy="12" r="2.8" /></svg>
 {/snippet}
 
 <header class="topbar">
@@ -106,7 +106,9 @@
         margin: 0 auto;
     }
 
+    /* The current section is underlined once, under its name and count. */
     .seg a {
+        position: relative;
         display: inline-flex;
         min-height: 32px;
         align-items: center;
@@ -114,10 +116,17 @@
         font-size: 1rem;
         color: var(--text-2);
         white-space: nowrap;
-        text-decoration: underline;
-        text-decoration-color: transparent;
-        text-decoration-thickness: 1.5px;
-        text-underline-offset: 6px;
+    }
+
+    .seg a::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 2px;
+        height: 1.5px;
+        border-radius: 1px;
+        background: transparent;
     }
 
     .seg em {
@@ -127,14 +136,17 @@
         color: var(--text-3);
     }
 
-    .seg a:hover {
-        text-decoration-color: var(--rule);
+    .seg a:hover::after {
+        background: var(--rule);
     }
 
     .seg a[aria-current="page"] {
         color: var(--accent);
         font-weight: 500;
-        text-decoration-color: var(--accent);
+    }
+
+    .seg a[aria-current="page"]::after {
+        background: var(--accent);
     }
 
     .seg a[aria-current="page"] em {

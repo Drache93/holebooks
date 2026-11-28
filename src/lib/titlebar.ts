@@ -27,7 +27,16 @@ export function freeSpans(width: number, controls: [number, number][]): Span[] {
 
 const CONTROLS = 'a, button, input, select, textarea, label, [tabindex]'
 
+// A window filling its screen is full screen: no lights, and no title bar
+// to drag, so the bar keeps no room for them.
+function fullScreen() {
+	const full = window.innerWidth === screen.width && window.innerHeight === screen.height
+	document.documentElement.toggleAttribute('data-fullscreen', full)
+	return full
+}
+
 function report() {
+	if (fullScreen()) return
 	const controls: [number, number][] = []
 	for (const el of document.querySelectorAll(CONTROLS)) {
 		const r = el.getBoundingClientRect()

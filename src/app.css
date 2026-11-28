@@ -76,6 +76,11 @@
 	--bar: 52px;
 }
 
+/* Full screen: no traffic lights to keep clear of. */
+:root[data-window='mac'][data-fullscreen] {
+	--lights: 0px;
+}
+
 /* Dark theme: follows the system unless the user picked light or dark
    (data-theme on <html>, set from the theme cookie in hooks.server.ts). */
 @media (prefers-color-scheme: dark) {

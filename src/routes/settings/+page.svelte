@@ -159,8 +159,15 @@
             margin-bottom: 10px;
         }
 
+        /* Two columns of rows, across the whole window. */
         .list {
-            max-width: 560px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+            column-gap: 56px;
+        }
+
+        .setrow {
+            padding: 18px 0;
         }
 
         .wide-only {
