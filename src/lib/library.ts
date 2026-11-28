@@ -1,7 +1,7 @@
 // The library file: a plain JSON copy of every book, made by Export and read by Import.
 // It knows nothing about the database, so it survives a change of storage.
 
-import type { Book, BookStatus } from './types'
+import type { Book, BookStatus } from './types.ts'
 
 export const FORMAT = 'holebooks-library'
 export const VERSION = 1

@@ -1,5 +1,5 @@
-import type { DB } from '$lib/server/app'
-import type { Book } from '$lib/types'
+import type { DB } from './app.ts'
+import type { Book } from '../types.ts'
 import {
 	getAllBooks,
 	getBook,
@@ -10,10 +10,10 @@ import {
 	updateBook,
 	deleteBook,
 	hasCover
-} from '$lib/server/books'
-import { findCover, sources } from '$lib/server/openlibrary'
+} from './books.ts'
+import { findCover, sources } from './openlibrary.ts'
 import b4a from 'b4a'
-import { libraryFile, planImport, type ExportedBook, type LibraryFile } from '$lib/library'
+import { libraryFile, planImport, type ExportedBook, type LibraryFile } from '../library.ts'
 
 export interface ImportResult {
 	added: number
