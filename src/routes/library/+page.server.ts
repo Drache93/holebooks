@@ -66,6 +66,7 @@ async function importText(locals: App.Locals, text: string, replace: boolean) {
 	let result
 	try {
 		result = await importLibrary(locals.app!.db!, books, { replace })
+		locals.app!.track(result.covers)
 	} catch (err) {
 		console.error('[import]', err)
 		return fail(500, { message: `The import stopped: ${reason(err)}` })

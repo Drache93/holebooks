@@ -9,9 +9,10 @@ import {
 	putCover,
 	updateBook,
 	deleteBook,
-	hasCover
+	hasCover,
+	dropBlankCover
 } from './books.ts'
-import { findCover, sources } from './openlibrary.ts'
+import { findCovers as searchCovers, sources } from './openlibrary.ts'
 import b4a from 'b4a'
 import { libraryFile, planImport, type ExportedBook, type LibraryFile } from '../library.ts'
 
@@ -105,7 +106,9 @@ export async function findMissingCovers(
 ): Promise<CoverSearch> {
 	const books: Book[] = []
 	for (const book of await getAllBooks(db)) {
-		if (book.coverUrl || opts.skip?.has(book.id)) continue
+		if (opts.skip?.has(book.id)) continue
+		if (await dropBlankCover(db, book)) book.coverUrl = undefined
+		if (book.coverUrl) continue
 		if (!(await hasCover(db, book.id))) books.push(book)
 	}
 	return findCovers(db, books, opts)
@@ -122,19 +125,27 @@ async function findCovers(
 	for (const [i, book] of books.entries()) {
 		if (stopped()) break
 		if (i > 0 && pause > 0) await new Promise((resolve) => setTimeout(resolve, pause))
-		let coverUrl: string | null
+		let urls: string[]
 		try {
-			coverUrl = await findCover(book.title, book.author, sources())
+			urls = await searchCovers(book.title, book.author, sources())
 		} catch {
 			result.failed++
 			continue
 		}
-		if (coverUrl === null) {
+		// The first that gives a picture, which is kept before the book links to
+		// it, so a link never points at nothing.
+		let kept: string | null = null
+		for (const url of urls.slice(0, 3)) {
+			if (await cacheCoverImage(db, book.id, url)) {
+				kept = url
+				break
+			}
+		}
+		if (kept === null) {
 			result.missing.push(book.id)
 			continue
 		}
-		await updateBook(db, book.id, { coverUrl })
-		await cacheCoverImage(db, book.id, coverUrl)
+		await updateBook(db, book.id, { coverUrl: kept })
 		result.found++
 	}
 	return result

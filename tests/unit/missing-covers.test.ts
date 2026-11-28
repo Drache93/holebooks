@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import HolebooksApp from '../../src/lib/server/app.ts'
-import { createBook, getBook, getCoverImage, setCover } from '../../src/lib/server/books.ts'
+import { createBook, getBook, getCoverImage, setCover, updateBook } from '../../src/lib/server/books.ts'
 import { actions } from '../../src/routes/library/+page.server.ts'
 import { coversMessage } from '../../src/lib/library.ts'
 import { form, stubFetch } from './helpers.ts'
@@ -75,20 +75,21 @@ test('a book Open Library has no cover for is left alone for a month, unless ask
 	const asked = openLibrary(['Obscure'])
 
 	expect(await app.findMissingCovers()).toEqual({ found: 0, missing: [odd.id], failed: 0 })
+	expect(asked, 'by title and author, then title alone').toEqual(['Obscure Somebody', 'Obscure'])
 	expect(await app.findMissingCovers()).toEqual({ found: 0, missing: [], failed: 0 })
-	expect(asked, 'remembered').toHaveLength(1)
+	expect(asked, 'remembered').toHaveLength(2)
 
 	await app.close()
 	app = await open({ lookups: false })
 	await app.findMissingCovers()
-	expect(asked, 'remembered across a restart').toHaveLength(1)
+	expect(asked, 'remembered across a restart').toHaveLength(2)
 
 	await app.findMissingCovers({ retry: true })
-	expect(asked, 'Find missing covers asks again').toHaveLength(2)
+	expect(asked, 'Find missing covers asks again').toHaveLength(4)
 
 	vi.setSystemTime(Date.now() + 31 * 24 * 60 * 60 * 1000)
 	await app.findMissingCovers()
-	expect(asked, 'a month on').toHaveLength(3)
+	expect(asked, 'a month on').toHaveLength(6)
 })
 
 test('a search that fails is tried again next time', async () => {
@@ -115,3 +116,68 @@ test('the message covers each outcome', () => {
 		'Open Library has none for 2 books. Couldn’t reach Open Library for 3 books; try again later.'
 	)
 })
+
+// Found on a phone: for an ISBN it has no cover for, Open Library answered
+// with a blank 1x1 GIF, which was kept as the cover.
+test('Open Library’s blank image is never kept, and one kept before is looked up again', async () => {
+	const GIF = new Uint8Array(43)
+	const blank = await book('Life 3.0')
+	await app.db!.put(`/covers/${blank.id}`, GIF, { metadata: { contentType: 'image/gif' } })
+	await updateBook(app.db!, blank.id, { coverUrl: 'https://covers.openlibrary.org/b/isbn/1-M.jpg' })
+	const photo = await book('A photo')
+	await setCover(app.db!, photo.id, GIF, 'image/gif')
+
+	const asked: string[] = []
+	stubFetch((url) => {
+		asked.push(url)
+		if (url.includes('/search.json')) {
+			return Response.json({ docs: [
+				{ title: 'Life 3.0', author_name: ['Somebody'], isbn: ['9'] },
+				{ title: 'Life 3.0', author_name: ['Somebody'], cover_i: 3 }
+			] })
+		}
+		return url.includes('/b/isbn/')
+			? new Response(GIF, { headers: { 'content-type': 'image/gif' } })
+			: new Response(new Uint8Array(500), { headers: { 'content-type': 'image/jpeg' } })
+	})
+
+	expect(await app.findMissingCovers()).toEqual({ found: 1, missing: [], failed: 0 })
+	expect(asked.filter((u) => !u.includes('/search.json')), 'a cover by id before one by ISBN').toEqual([
+		'https://covers.openlibrary.org/b/id/3-M.jpg'
+	])
+	expect((await getBook(app.db!, blank.id))?.coverUrl).toBe('https://covers.openlibrary.org/b/id/3-M.jpg')
+	expect((await getCoverImage(app.db!, blank.id))?.data.byteLength).toBe(500)
+	expect((await getCoverImage(app.db!, photo.id))?.data.byteLength, 'a photo stays, however small').toBe(43)
+})
+
+test('a result whose image doesn’t load gives way to the next one', async () => {
+	const dune = await book('Dune')
+	stubFetch((url) => {
+		if (url.includes('/search.json')) {
+			return Response.json({ docs: [
+				{ title: 'Dune', author_name: ['Somebody'], cover_i: 1 },
+				{ title: 'Dune', author_name: ['Somebody'], cover_i: 2 }
+			] })
+		}
+		if (url.includes('/b/id/1-')) return new Response(null, { status: 404 })
+		return new Response(new Uint8Array(500), { headers: { 'content-type': 'image/jpeg' } })
+	})
+	expect(await app.findMissingCovers()).toMatchObject({ found: 1 })
+	expect((await getBook(app.db!, dune.id))?.coverUrl).toMatch(/\/b\/id\/2-M\.jpg$/)
+})
+
+test('the shelf knows while covers are being looked up', async () => {
+	await book('Dune')
+	let open!: () => void
+	const gate = new Promise<void>((resolve) => (open = resolve))
+	stubFetch(async () => {
+		await gate
+		return Response.json({ docs: [] })
+	})
+	const run = app.findMissingCovers()
+	expect(app.findingCovers).toBe(true)
+	open()
+	await run
+	expect(app.findingCovers).toBe(false)
+})
+

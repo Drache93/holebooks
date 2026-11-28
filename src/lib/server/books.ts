@@ -25,15 +25,42 @@ const COVER_WAIT = 3000
 const bookPath = (id: string) => `/books/${id}.json`
 const coverPath = (id: string) => `/covers/${id}`
 
-export async function cacheCoverImage(db: DB, bookId: string, coverUrl: string): Promise<void> {
+// Fetch a cover and keep it, true if one was kept. Best effort: a failed
+// fetch, or Open Library's blank stand-in, keeps nothing.
+export async function cacheCoverImage(db: DB, bookId: string, coverUrl: string): Promise<boolean> {
 	try {
 		const res = await outboundFetch(coverUrl, { headers: { 'User-Agent': 'Holebooks/1.0' } })
-		if (!res.ok) return
+		if (!res.ok) return false
 		const contentType = res.headers.get('content-type') ?? 'image/jpeg'
-		await putCover(db, bookId, b4a.from(await res.arrayBuffer()), contentType)
+		const data = b4a.from(await res.arrayBuffer())
+		if (isBlank(data.byteLength, contentType)) return false
+		await putCover(db, bookId, data, contentType)
+		return true
 	} catch {
-		// best-effort
+		return false
 	}
+}
+
+// Open Library's answer for a cover it doesn't have, unless asked not to: a
+// 1x1 GIF of 43 bytes. No real cover is that small.
+export function isBlank(size: number, contentType: string): boolean {
+	return contentType === 'image/gif' && size < 100
+}
+
+// A cover kept before the check above: Open Library's blank, saved as if it
+// were a cover. Removed, with the link that gave it, so the book is looked up
+// again. Never a photo, which a book notes with coverVersion.
+export async function dropBlankCover(db: DB, book: Book): Promise<boolean> {
+	if (book.coverVersion) return false
+	const entry = (await db.entry(coverPath(book.id))) as {
+		value: { blob?: { byteLength: number }; metadata?: { contentType?: string } }
+	} | null
+	if (!entry) return false
+	const size = entry.value.blob?.byteLength ?? Infinity
+	if (!isBlank(size, entry.value.metadata?.contentType ?? '')) return false
+	await db.del(coverPath(book.id))
+	await updateBook(db, book.id, { coverUrl: null })
+	return true
 }
 
 export async function putCover(

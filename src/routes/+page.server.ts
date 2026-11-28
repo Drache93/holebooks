@@ -35,7 +35,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		// Set when an import has just brought the user here.
 		toast: url.searchParams.has('added')
 			? importedMessage(count(url, 'added'), count(url, 'updated'))
-			: null
+			: null,
+		// Covers are being looked up: the page reloads its data until they're in.
+		findingCovers: locals.app!.findingCovers
 	}
 }
 
