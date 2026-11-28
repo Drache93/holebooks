@@ -173,11 +173,13 @@ export default class Devices {
 		if (this.swarm) await this.swarm.destroy()
 	}
 
-	// Until the drive's first op has come from the device that made it: a
-	// drive can't be written before that.
+	// Until the drive's first op has come from the device that made it, and
+	// the op adding this device as a writer: a drive can't be written before
+	// either. The second can come after the first, and a write before it
+	// fails ("Not writable"), as a join with books of its own did.
 	async _arrived(): Promise<void> {
 		const end = Date.now() + ARRIVE
-		while ((await (this.db as any).getFormatVersion()) === 0) {
+		while ((await (this.db as any).getFormatVersion()) === 0 || !this.db.writable) {
 			if (Date.now() > end) throw new Error('The library did not arrive from the other device')
 			await this.db.update()
 			await new Promise((resolve) => setTimeout(resolve, 100))
