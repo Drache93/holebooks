@@ -26,6 +26,14 @@
 
     let q = $state("");
 
+    // Nothing at all to show: no books in any list or any year.
+    const libraryEmpty = $derived(
+        !data.reading.length &&
+            !data.planned.length &&
+            !data.read.length &&
+            data.years.length <= 1,
+    );
+
     const hits = (title: string, author: string) =>
         !q ||
         title.toLowerCase().includes(q.toLowerCase()) ||
@@ -148,6 +156,17 @@
                 Add book
             </a>
         </div>
+
+        {#if libraryEmpty}
+            <section class="welcome anim d3">
+                <h2 class="welcome-title">Your shelf is empty</h2>
+                <p class="welcome-text">
+                    Add what you're reading now, what you've finished, or what
+                    you'd like to read next.
+                </p>
+                <a href="/add" class="add-btn">Add your first book</a>
+            </section>
+        {/if}
 
         <!-- Currently Reading -->
         {#if reading.length > 0}
@@ -375,6 +394,31 @@
         margin-bottom: 10px;
     }
 
+    /* Phones: the four counts share the row with the theme button, so they
+       spread across it instead of carrying fixed gaps and dots. */
+    @media (max-width: 540px) {
+        .stats-row {
+            gap: 12px;
+        }
+
+        .stats-counts {
+            flex: 1;
+            min-width: 0;
+            justify-content: space-between;
+        }
+
+        .stat {
+            padding-right: 0;
+        }
+
+        .stat-dot {
+            display: none;
+        }
+
+        .stat-n {
+            font-size: 1.2rem;
+        }
+    }
 
     /* Goal progress row */
     .goal-row {
@@ -573,6 +617,31 @@
     .year-grid-inner {
         flex: 1;
         min-width: 0;
+    }
+
+    .welcome {
+        margin: 32px 0 40px;
+        padding: 32px 24px;
+        border: 1px dashed var(--border);
+        border-radius: var(--r-lg);
+        text-align: center;
+    }
+
+    .welcome-title {
+        margin: 0 0 8px;
+        font-family: var(--font-serif);
+        font-size: 1.3rem;
+        color: var(--text);
+    }
+
+    .welcome-text {
+        margin: 0 auto 20px;
+        max-width: 360px;
+        color: var(--text-2);
+    }
+
+    .welcome .add-btn {
+        display: inline-flex;
     }
 
     .year-empty {
