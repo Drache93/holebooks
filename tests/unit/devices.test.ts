@@ -176,6 +176,31 @@ test('a device the user denies is kept out, and gets nothing', { timeout: 60_000
 	await phone.close()
 })
 
+test('a code is on the library’s topic before anyone types it, and lets in one device', { timeout: 60_000 }, async () => {
+	const phone = await device()
+	const laptop = await device()
+	const tablet = await device()
+	tablet.devices.letIn = 5000
+
+	const code = await phone.devices.open('Phone')
+	// As Autopass does: the device let in finds this one on the library's
+	// topic at once, over the connection pairing made.
+	expect(phone.devices.swarm.status(phone.db!.discoveryKey)).not.toBe(null)
+	const joined = laptop.devices.join(code, 'Laptop')
+	await eventually(async () => phone.devices.asking !== null)
+	phone.devices.allow()
+	expect(await joined).toBe(true)
+	expect(phone.devices.code, 'the code is used up').toBe(null)
+
+	await expect(tablet.devices.join(code, 'Tablet')).rejects.toThrow('NOT_LET_IN')
+	expect(phone.devices.asking).toBe(null)
+	expect(await phone.devices.list()).toHaveLength(2)
+
+	await tablet.close()
+	await laptop.close()
+	await phone.close()
+})
+
 test('a cover added on one device shows on the other', { timeout: 60_000 }, async () => {
 	const phone = await device()
 	const laptop = await device()
@@ -202,5 +227,26 @@ test('a code stops working when closed', async () => {
 	expect(phone.devices.code).toBe(code)
 	await phone.devices.close()
 	expect(phone.devices.code).toBe(null)
+	await phone.close()
+})
+
+test('an edit on one device moves the other’s version on, so its open pages load again', { timeout: 60_000 }, async () => {
+	const { GET } = await import('../../src/routes/api/changes/+server.ts')
+	const { load } = await import('../../src/routes/+page.server.ts')
+	const phone = await device()
+	const laptop = await device()
+	await link(phone, laptop)
+
+	// What the laptop's open shelf asks every so often.
+	const version = async () => (await (await GET({ locals: { app: laptop } } as never)).json()).version
+	const shelf = async () => (await load({ locals: { app: laptop }, url: new URL('http://holebooks.test/') } as never)) as { planned: { title: string }[] }
+	const before = await version()
+	expect(await version(), 'no change, same version').toBe(before)
+
+	await books.createBook(phone.db!, { ...BOOK, title: 'From the phone' })
+	await eventually(async () => (await version()) !== before)
+	expect((await shelf()).planned.map((b) => b.title)).toContain('From the phone')
+
+	await laptop.close()
 	await phone.close()
 })

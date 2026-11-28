@@ -6,6 +6,7 @@
     import "../app.css";
     import { provideTheme, type ThemeState } from "$lib/theme";
     import { followBack } from "$lib/back";
+    import { followChanges } from "$lib/live";
 
     let { data, children } = $props();
 
@@ -13,6 +14,7 @@
     const theme: ThemeState = $state({ value: data.theme });
     provideTheme(theme);
     followBack();
+    followChanges();
 
     const LIGHT = "#F5F0E6";
     const DARK = "#17130F";

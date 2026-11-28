@@ -78,7 +78,7 @@ export default class HolebooksApp extends ReadyResource {
 		const saved = await this._local.getUserData('library')
 		if (saved) {
 			this._current = JSON.parse(b4a.toString(saved))
-			this.db = await openDrive(this.store, this._current!)
+			this.db = await openDrive(this.store, this._current!, this.devices.wakeup)
 		} else {
 			this.db = await this._create()
 		}
@@ -144,6 +144,13 @@ export default class HolebooksApp extends ReadyResource {
 		clearTimeout(timer)
 	}
 
+	// The library's version, changed by any write to it, from this device or
+	// another: which drive is open, and how long its view is.
+	get version(): string {
+		const head = this.db!.version as { key: Uint8Array; length: number }
+		return b4a.toString(head.key, 'hex') + ':' + head.length
+	}
+
 	async _findMissingCovers(retry: boolean): Promise<CoverSearch> {
 		const now = Date.now()
 		const saved = await this._local.getUserData('cover-lookups')
@@ -168,7 +175,7 @@ export default class HolebooksApp extends ReadyResource {
 	// are any, else the sample books.
 	async _create(): Promise<DB> {
 		const current = { name: 'library', encryption: b4a.toString(crypto.randomBytes(32), 'hex') }
-		const db = await openDrive(this.store!, current)
+		const db = await openDrive(this.store!, current, this.devices.wakeup)
 
 		const legacy = await readLegacy(this.store!)
 		if (legacy.books.length > 0) {
@@ -188,7 +195,7 @@ export default class HolebooksApp extends ReadyResource {
 	async _switch(name: string, key: Uint8Array, encryption: string): Promise<DB> {
 		const current = { name, encryption }
 		const old = this.db!
-		this.db = await openDrive(this.store!, current, key)
+		this.db = await openDrive(this.store!, current, this.devices.wakeup, key)
 		await this._save(current)
 		return old
 	}
@@ -241,9 +248,12 @@ export default class HolebooksApp extends ReadyResource {
 	}
 }
 
-async function openDrive(store: Corestore, current: Current, key?: Uint8Array): Promise<DB> {
+// Every drive shares the devices' wakeup, which announces writers over each
+// connection (see Devices).
+async function openDrive(store: Corestore, current: Current, wakeup: unknown, key?: Uint8Array): Promise<DB> {
 	const db = new Beedrive(store.namespace(current.name), {
 		key,
+		wakeup,
 		encryptionKey: b4a.from(current.encryption, 'hex')
 	})
 	await db.ready()

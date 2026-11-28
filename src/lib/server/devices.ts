@@ -16,6 +16,7 @@
 // peer without the key sees only ciphertext.
 import Hyperswarm from 'hyperswarm'
 import BlindPairing from 'blind-pairing'
+import Wakeup from 'protomux-wakeup'
 import crypto from 'hypercore-crypto'
 import b4a from 'b4a'
 import { format, parse } from './code.ts'
@@ -61,6 +62,12 @@ export default class Devices {
 	_member: any = null
 	_expiry: ReturnType<typeof setTimeout> | null = null
 	_topic: Uint8Array | null = null
+	// Tells the library's devices about each other's writers over every
+	// connection, as Autopass does: shared by every drive this device opens, so
+	// a connection made while pairing carries the library it joins.
+	wakeup: any
+	// The code on show has let a device in: anyone else typing it is ignored.
+	_used = false
 	_onupdate: () => void
 
 	// How long a join waits to be let in.
@@ -71,6 +78,7 @@ export default class Devices {
 		this.letIn = opts.letIn ?? LET_IN
 		this.swarmOptions = opts.swarm ?? {}
 		this._onupdate = () => this._download()
+		this.wakeup = new Wakeup()
 	}
 
 	get db(): DB {
@@ -106,10 +114,15 @@ export default class Devices {
 			data: b4a.from(JSON.stringify(answer))
 		})
 
+		// On the library's topic before anyone types the code, as Autopass is, so
+		// the device let in finds this one at once.
+		this._share()
+		this._used = false
 		this._pairing()
 		this._member = this.pairing.addMember({
 			discoveryKey,
 			onadd: async (candidate: any) => {
+				if (this._used) return
 				candidate.open(publicKey)
 				const asked = request(candidate.userData)
 				if (asked === null) return candidate.deny()
@@ -120,9 +133,12 @@ export default class Devices {
 				await this.db.addWriter(b4a.from(asked.writer, 'hex'))
 				await this._rename(asked.writer, asked.name)
 				candidate.confirm({ key, additional })
-				this._share()
-				// Once the answer is on its way: it goes out after this returns.
-				setTimeout(() => this.close(), 2000)
+				console.log('[devices] let in', asked.name)
+				// One device per code. The code stays open until it expires or the
+				// user is done, so the connection it made keeps carrying the
+				// library to the new device.
+				this._used = true
+				this.code = null
 			}
 		})
 		this.code = code
@@ -187,10 +203,13 @@ export default class Devices {
 			this._unshare()
 			const old = await this.app._switch(next.name, b4a.from(answer.key, 'hex'), answer.encryption)
 			this._share()
+			console.log('[devices] let in; waiting for the library')
 			this.joining = 'arriving'
 			await this._arrived()
+			console.log('[devices] library arrived; adding this device’s books')
 			this.joining = 'copying'
 			await this.app._adopt(old)
+			console.log('[devices] joined')
 		} finally {
 			this.joining = null
 		}
@@ -232,6 +251,7 @@ export default class Devices {
 		this._unshare()
 		if (this.pairing) await this.pairing.close()
 		if (this.swarm) await this.swarm.destroy()
+		this.wakeup.destroy()
 	}
 
 	// Until the drive's first op has come from the device that made it, and
@@ -240,12 +260,29 @@ export default class Devices {
 	// fails ("Not writable"), as a join with books of its own did.
 	async _arrived(): Promise<void> {
 		const end = Date.now() + ARRIVE
-		while ((await (this.db as any).getFormatVersion()) === 0 || !this.db.writable) {
-			const left = end - Date.now()
-			if (left <= 0) throw new Error('NOT_ARRIVED')
-			// An update can wait on a peer that's gone: never past the deadline.
-			await Promise.race([this.db.update(), sleep(Math.min(left, 1000))])
+		while (!(await this._before(end, this._ready()))) {
+			await this._before(end, this.db.update())
 			await sleep(100)
+		}
+	}
+
+	// Whether the library has arrived and this device may write to it. Either
+	// can wait on the other device: reading the first op asks it for a block.
+	async _ready(): Promise<boolean> {
+		return (await (this.db as any).getFormatVersion()) !== 0 && this.db.writable
+	}
+
+	// What `step` gives, unless `end` comes first: then NOT_ARRIVED.
+	async _before<T>(end: number, step: Promise<T>): Promise<T> {
+		let timer: ReturnType<typeof setTimeout> | null = null
+		const late = new Promise<never>((resolve, reject) => {
+			timer = setTimeout(() => reject(new Error('NOT_ARRIVED')), Math.max(0, end - Date.now()))
+		})
+		step.catch(noop)
+		try {
+			return await Promise.race([step, late])
+		} finally {
+			clearTimeout(timer!)
 		}
 	}
 
@@ -270,6 +307,7 @@ export default class Devices {
 				// thrown.
 				conn.on('error', noop)
 				this.app.store!.replicate(conn)
+				this.wakeup.addStream(conn)
 			})
 		}
 		return this.swarm
