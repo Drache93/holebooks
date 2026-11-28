@@ -66,11 +66,15 @@ export const actions: Actions = {
 		return importFile(locals, file.data, data.get('replace') === 'on')
 	},
 
-	// Keep a copy of the library in a folder from now on: one chosen on Android,
-	// typed elsewhere. The first copy runs in the background; the page shows it.
+	// Keep a copy of the library in a folder from now on: Documents, one chosen
+	// on Android, or one typed elsewhere. The first copy runs in the background; the page shows it.
 	folder: async ({ request, locals }) => {
+		const data = await request.formData()
 		let dir: string
-		if (pickerAvailable()) {
+		if (data.get('documents') === 'on') {
+			// Documents/Holebooks, which the app can write to without asking.
+			dir = defaultFolder()
+		} else if (pickerAvailable()) {
 			let picked
 			try {
 				picked = await pickFolder()
@@ -83,7 +87,7 @@ export const actions: Actions = {
 			}
 			dir = picked.path
 		} else {
-			dir = String((await request.formData()).get('path') ?? '').trim()
+			dir = String(data.get('path') ?? '').trim()
 			if (!dir) return fail(400, { folderMessage: 'Type the folder to keep the copy in' })
 			if (dir.startsWith('~')) dir = path.join(os.homedir(), dir.slice(1))
 			if (!path.isAbsolute(dir)) return fail(400, { folderMessage: 'Type the whole path, starting from /' })

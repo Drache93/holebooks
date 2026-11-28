@@ -122,7 +122,11 @@
 						use:enhance={fresh}
 					>
 						{#if data.canPick}
-							<button class="btn primary folder-btn">Choose a folder</button>
+							<button class="btn primary documents-btn" name="documents" value="on">
+								Keep a copy in Documents
+							</button>
+							<p class="hint small">In a Holebooks folder there, which a file manager or a backup app can see.</p>
+							<button class="btn quiet folder-btn">Choose another folder</button>
 						{:else}
 							<label class="field">
 								<span>Folder</span>

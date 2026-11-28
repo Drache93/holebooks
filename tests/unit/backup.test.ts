@@ -249,6 +249,23 @@ describe('a copy in a folder', () => {
 		}
 	})
 
+	test('Documents is offered without choosing: the copy goes in Documents/Holebooks', async () => {
+		await library()
+		const home = await tmp()
+		const was = process.env.HOME
+		process.env.HOME = home
+		try {
+			expect(await act('folder', { documents: 'on' })).toEqual({ syncing: true })
+			expect(ctx.app.folder.path).toBe(join(home, 'Documents', 'Holebooks'))
+			await ctx.app.folder.sync()
+			expect(await readdir(join(home, 'Documents', 'Holebooks'))).toContain('books')
+		} finally {
+			await ctx.app.folder.stop()
+			process.env.HOME = was
+			await rm(home, { recursive: true, force: true })
+		}
+	})
+
 	test('reading a folder with no books says so, and covers keep their type', async () => {
 		const dir = await tmp()
 		try {
