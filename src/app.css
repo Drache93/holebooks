@@ -1,6 +1,6 @@
 :root {
-	--font-ui:    'Outfit', system-ui, sans-serif;
-	--font-serif: 'Lora', Georgia, serif;
+	--font-ui:    'Outfit Variable', system-ui, sans-serif;
+	--font-serif: 'Lora Variable', Georgia, serif;
 
 	/* Neutrals */
 	--bg:        #F4F4F1;
@@ -14,8 +14,8 @@
 	/* Text */
 	--text:      #111827;
 	--text-2:    #374151;
-	--text-3:    #6B7280;
-	--text-4:    #9CA3AF;
+	--text-3:    #5F6673;
+	--text-4:    #666D7A;
 
 	/* Accent — deep teal */
 	--accent:       #0C7075;
@@ -29,7 +29,7 @@
 	--hero:      #1A2332;
 
 	/* Status */
-	--green:     #16A34A;
+	--green:     #15763A;
 	--green-dim: rgba(22, 163, 74, 0.10);
 	--danger:        #DC2626;
 	--danger-bg:     #FEF2F2;
@@ -74,7 +74,7 @@
 		--text:      #ECEDEF;
 		--text-2:    #C9CDD3;
 		--text-3:    #9AA1AC;
-		--text-4:    #6B7280;
+		--text-4:    #8A919C;
 
 		--accent:       #2AA7AF;
 		--accent-2:     #3FC3CB;
@@ -115,7 +115,7 @@
 	--text:      #ECEDEF;
 	--text-2:    #C9CDD3;
 	--text-3:    #9AA1AC;
-	--text-4:    #6B7280;
+	--text-4:    #8A919C;
 
 	--accent:       #2AA7AF;
 	--accent-2:     #3FC3CB;
@@ -192,3 +192,9 @@ input, textarea, select { font-family: inherit; }
 .d2   { animation-delay: 0.10s; }
 .d3   { animation-delay: 0.15s; }
 .d4   { animation-delay: 0.20s; }
+
+/* A long word in a title (or a pasted link in notes) wraps instead of
+   pushing the page sideways on a phone. */
+h1, h2, h3, p {
+	overflow-wrap: anywhere;
+}

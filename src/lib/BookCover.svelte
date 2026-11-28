@@ -9,8 +9,11 @@
 
 	let { title, color, small = false, coverUrl, bookId }: Props = $props()
 
-	let failed = $state(false)
+	// No cover known: the initials, without asking anyone. Otherwise the copy
+	// kept on the device first, then the original address.
 	let apiMissed = $state(false)
+	let failed = $state(false)
+	const none = $derived(!coverUrl || failed)
 
 	function initials(t: string) {
 		return t
@@ -21,28 +24,15 @@
 			.join('')
 	}
 
-	// default=false: Open Library answers a missing cover with 404, not a blank image,
-	// so the initials show
-	const fallbackSrc = $derived(
-		coverUrl ?? `https://covers.openlibrary.org/b/title/${encodeURIComponent(title)}-M.jpg?default=false`
-	)
-
-	const src = $derived(
-		bookId && !apiMissed
-			? `/api/books/${bookId}/cover`
-			: fallbackSrc
-	)
+	const src = $derived(bookId && !apiMissed ? `/api/books/${bookId}/cover` : coverUrl)
 
 	function handleError() {
-		if (bookId && !apiMissed) {
-			apiMissed = true  // first failure: API not cached yet, try direct URL
-		} else {
-			failed = true     // second failure: nothing works, show initials
-		}
+		if (bookId && !apiMissed) apiMissed = true
+		else failed = true
 	}
 </script>
 
-{#if !failed}
+{#if !none}
 	<img
 		{src}
 		alt="{title} cover"
@@ -50,9 +40,9 @@
 		onerror={handleError}
 	/>
 {/if}
-{#if failed}
+{#if none}
 	<div class="cover-pattern" style="border-color: {color.accent}"></div>
-	<span class="cover-initials" class:small style="color: {color.text}">{initials(title)}</span>
+	<span class="cover-initials" aria-hidden="true" class:small>{initials(title)}</span>
 {/if}
 
 <style>
@@ -80,7 +70,8 @@
 		font-weight: 700;
 		letter-spacing: -0.02em;
 		z-index: 1;
-		opacity: 0.85;
+		/* Near-white reads on every spine colour, at 3:1 or more. */
+		color: #f5f5f0;
 		user-select: none;
 	}
 
