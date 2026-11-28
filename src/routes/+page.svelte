@@ -303,6 +303,9 @@
         {#if q && !reading.length && !read.length && !planned.length}
             <p class="empty">No books matching "<em>{q}</em>"</p>
         {/if}
+        <p class="devices-foot">
+            <a href="/devices" class="devices-link">Share your library with your other devices</a>
+        </p>
     </main>
 
     <div style="height:60px"></div>
@@ -490,6 +493,20 @@
     }
     .add-btn:active {
         transform: scale(0.97);
+    }
+
+    .devices-foot {
+        margin-top: 56px;
+        text-align: center;
+    }
+    .devices-link {
+        font-size: 0.85rem;
+        color: var(--text-2);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+    .devices-link:hover {
+        color: var(--accent);
     }
 
     /* ══ Sections ══ */
