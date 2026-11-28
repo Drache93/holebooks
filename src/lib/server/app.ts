@@ -8,6 +8,8 @@ import path from 'path'
 import { seedIfEmpty, migrateCoverImages, putBook, putCover, getAllBooks } from './books.ts'
 import { readLegacy } from './legacy.ts'
 import Devices from './devices.ts'
+import FolderSync from './folder.ts'
+import type { ZipJob } from './zip.ts'
 import { findMissingCovers, type CoverSearch } from './library.ts'
 
 // The library: a beedrive of book files, shared by every linked device.
@@ -43,6 +45,10 @@ export default class HolebooksApp extends ReadyResource {
 	store: Corestore | null = null
 	db: DB | null = null
 	devices: Devices
+	// The folder this device keeps a copy of the library in, if any.
+	folder: FolderSync
+	// The backup zip being made, or last made.
+	zip: ZipJob | null = null
 	_local: any = null
 	_current: Current | null = null
 	lookups: boolean
@@ -55,6 +61,7 @@ export default class HolebooksApp extends ReadyResource {
 		this.seed = opts.seed !== false
 		this.lookups = opts.lookups !== false
 		this.devices = new Devices(this, { swarm: opts.swarm })
+		this.folder = new FolderSync(this)
 	}
 
 	protected async _open(): Promise<void> {
@@ -72,6 +79,7 @@ export default class HolebooksApp extends ReadyResource {
 		}
 
 		await this.devices.ready()
+		await this.folder.ready()
 		migrateCoverImages(this.db).catch(console.error)
 		if (this.lookups) this.findMissingCovers().catch(console.error)
 	}
@@ -164,6 +172,7 @@ export default class HolebooksApp extends ReadyResource {
 			if (data) await putCover(db, book.id, data, cover.value.metadata?.contentType)
 		}
 		await old.close()
+		this.folder.sync().catch(noop)
 	}
 
 	// The store namespace a drive with no key would be created in: its local
@@ -189,6 +198,7 @@ export default class HolebooksApp extends ReadyResource {
 	}
 
 	protected async _close(): Promise<void> {
+		await this.folder.close()
 		await this.devices.destroy()
 		if (this.db) await this.db.close()
 		if (this._local) await this._local.close()

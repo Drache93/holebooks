@@ -62,7 +62,7 @@ describe('export', () => {
 describe('import', () => {
 	test('the page counts the books on the shelf', async () => {
 		await createBook(ctx.app.db!, { title: 'Dune', author: 'Frank Herbert', status: 'planned', progress: 0 })
-		expect(await load({ locals: ctx.locals } as never)).toEqual({ count: 1, canPick: false })
+		expect(await load({ locals: ctx.locals } as never)).toMatchObject({ count: 1, canPick: false, folder: { path: null, state: 'off' }, zip: null })
 	})
 
 	test('restores an export, covers included, and updates a book already there', async () => {

@@ -55,6 +55,8 @@ adb logcat -d -b crash > out/logcat-crash.txt
 
 echo "--- crash buffer"
 cat out/logcat-crash.txt
+echo "--- the app's own log"
+if [ -n "$pid" ]; then adb logcat -d --pid="$pid" | grep -vE "chromium|cr_" | tail -80; fi
 echo "--- app log"
 grep -iE "holebooks|back:|closing|closed|bare|AndroidRuntime|linker|dlopen|DEBUG|chromium|Uncaught|Error" out/logcat.txt | tail -150
 

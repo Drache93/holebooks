@@ -15,7 +15,12 @@ public class PickerBridge {
   private static Application app;
   private static int state = IDLE;
   private static String[] types = new String[] {"*/*"};
-  private static boolean camera = false;
+  // What PickerActivity does.
+  static final int OPEN = 0;
+  static final int CAPTURE = 1;
+  static final int SAVE = 2;
+  static final int FOLDER = 3;
+  private static int mode = OPEN;
   private static String name;
   private static byte[] data;
   private static String error;
@@ -26,20 +31,32 @@ public class PickerBridge {
 
   // Show the system's file chooser, for files of these MIME types.
   public static synchronized void open(String[] mimeTypes) {
-    start(mimeTypes, false);
+    start(OPEN, mimeTypes, null, null);
   }
 
   // Take a photo with the camera app instead; it comes back as a JPEG.
   public static synchronized void capture() {
-    start(new String[] {"image/jpeg"}, true);
+    start(CAPTURE, new String[] {"image/jpeg"}, null, null);
   }
 
-  private static void start(String[] mimeTypes, boolean withCamera) {
+  // Show the save screen for a new file, suggesting `fileName`, and write
+  // `bytes` to the file chosen. name() is then the name it got.
+  public static synchronized void save(String fileName, String mimeType, byte[] bytes) {
+    start(SAVE, new String[] {mimeType}, fileName, bytes);
+  }
+
+  // Choose a folder. name() is then its tree URI, which the app may use from
+  // now on, across restarts.
+  public static synchronized void folder() {
+    start(FOLDER, new String[] {"*/*"}, null, null);
+  }
+
+  private static void start(int m, String[] mimeTypes, String n, byte[] d) {
     state = WAITING;
+    mode = m;
     types = mimeTypes;
-    camera = withCamera;
-    name = null;
-    data = null;
+    name = n;
+    data = d;
     error = null;
 
     Intent intent = new Intent(app, PickerActivity.class);
@@ -75,8 +92,17 @@ public class PickerBridge {
     return types;
   }
 
-  static synchronized boolean camera() {
-    return camera;
+  static synchronized int mode() {
+    return mode;
+  }
+
+  // A save's suggested name and its bytes.
+  static synchronized String suggested() {
+    return name;
+  }
+
+  static synchronized byte[] toWrite() {
+    return data;
   }
 
   static synchronized void picked(String n, byte[] d) {
@@ -86,10 +112,12 @@ public class PickerBridge {
   }
 
   static synchronized void cancelled() {
+    data = null;
     state = CANCELLED;
   }
 
   static synchronized void failed(String message) {
+    data = null;
     error = message;
     state = FAILED;
   }

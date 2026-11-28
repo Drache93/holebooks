@@ -14,13 +14,16 @@ import android.provider.OpenableColumns;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 
 // An invisible activity that opens the system's file chooser and reads the
-// file picked. The app's own activity is a web view with no file chooser, and
+// file picked, or its save screen or folder chooser. The app's own activity is a web view with no file chooser, and
 // a pick needs an activity to get its result.
 public class PickerActivity extends Activity {
   private static final int PICK = 1;
   private static final int CAPTURE = 2;
+  private static final int SAVE = 3;
+  private static final int FOLDER = 4;
   // Bigger than any library file, small enough to hold in memory.
   private static final int MAX = 64 * 1024 * 1024;
 
@@ -31,19 +34,34 @@ public class PickerActivity extends Activity {
     // comes to this one.
     if (saved != null) return;
 
-    if (PickerBridge.camera()) {
+    int mode = PickerBridge.mode();
+    if (mode == PickerBridge.CAPTURE) {
       capture();
       return;
     }
 
-    String[] types = PickerBridge.types();
-    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-    intent.addCategory(Intent.CATEGORY_OPENABLE);
-    intent.setType(types.length == 1 ? types[0] : "*/*");
-    if (types.length > 1) intent.putExtra(Intent.EXTRA_MIME_TYPES, types);
+    Intent intent;
+    int request;
+    if (mode == PickerBridge.FOLDER) {
+      intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+      intent.addFlags(
+          Intent.FLAG_GRANT_READ_URI_PERMISSION
+              | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+              | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+      request = FOLDER;
+    } else {
+      String[] types = PickerBridge.types();
+      boolean save = mode == PickerBridge.SAVE;
+      intent = new Intent(save ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+      intent.addCategory(Intent.CATEGORY_OPENABLE);
+      intent.setType(types.length == 1 ? types[0] : "*/*");
+      if (types.length > 1) intent.putExtra(Intent.EXTRA_MIME_TYPES, types);
+      if (save) intent.putExtra(Intent.EXTRA_TITLE, PickerBridge.suggested());
+      request = save ? SAVE : PICK;
+    }
 
     try {
-      startActivityForResult(intent, PICK);
+      startActivityForResult(intent, request);
     } catch (ActivityNotFoundException e) {
       PickerBridge.failed("No app here can pick files");
       finish();
@@ -81,19 +99,37 @@ public class PickerActivity extends Activity {
       finish();
       return;
     }
-    if (request != PICK) return;
+    if (request != PICK && request != SAVE && request != FOLDER) return;
 
     Uri uri = intent == null ? null : intent.getData();
     if (result != RESULT_OK || uri == null) {
       PickerBridge.cancelled();
     } else {
       try {
-        PickerBridge.picked(name(uri), read(uri));
+        if (request == FOLDER) {
+          // Kept across restarts, so the app can keep writing there.
+          getContentResolver()
+              .takePersistableUriPermission(
+                  uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+          PickerBridge.picked(uri.toString(), null);
+        } else if (request == SAVE) {
+          write(uri, PickerBridge.toWrite());
+          PickerBridge.picked(name(uri), null);
+        } else {
+          PickerBridge.picked(name(uri), read(uri));
+        }
       } catch (Exception e) {
         PickerBridge.failed(e.toString());
       }
     }
     finish();
+  }
+
+  private void write(Uri uri, byte[] bytes) throws IOException {
+    try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+      if (out == null) throw new IOException("The file couldn't be written");
+      out.write(bytes);
+    }
   }
 
   private void captured(int result) {
