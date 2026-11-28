@@ -7,6 +7,7 @@ Four layers, each catching what the one before can't. All of them run on every p
 | `npm run check`       | svelte-check, warnings fail                                   | Node                                  | Type errors, Svelte's accessibility warnings (missing labels, alt text, invalid ARIA)        |
 | `npm run test:unit`   | Vitest, `tests/unit/`, with coverage                          | Node                                  | Logic: form actions, the shelf, search, covers, the storage contract, colour contrast        |
 | `npm run test:bare`   | bare-tap, `tests/bare/`                                       | Bare, from the command line           | The storage contract on the runtime the app ships on                                        |
+| `npm run test:addons` | `scripts/check-addons.js`                                     | Node, reading the Android binaries    | A native addon too new for the Bare inside the APK, which crashes the app as it starts      |
 | `npm run test:device` | `tests/bare/` built into an app by bare-native-test           | Inside a native app: Linux, Mac, phone | The storage contract with the app's native addons, on the platform's own storage folders     |
 | `npm run test:e2e`    | Playwright, `tests/e2e/`                                      | Chromium, desktop and phone size      | Screens and journeys, accessibility (axe), layout at five widths                              |
 
@@ -46,6 +47,20 @@ On a machine whose Chromium doesn't match Playwright's, point at another with `C
 ## Known gaps
 
 A test for something the app gets wrong today is written for the right behaviour and marked as expected to fail: `test.fails` in Vitest, `test.fail` in Playwright, and the `KNOWN` lists in `a11y.test.ts`, `layout.test.ts` and `contrast.test.ts`. CI stays green, and the gap stays visible. Fixing one makes its test pass, which the runner reports as a failure: remove the marker then, so it can't come back.
+
+## Native addons and the Bare runtime
+
+The Bare runtime inside the APK comes from bare-native (through `bare-ndk`), not from the `bare` package used for `test:bare`. sveltekit-adapter-bare needs bare-native 0.1, which ships Bare 1.25, while new releases of native addons are built for newer Bare. An addon that asks for a function its runtime doesn't have can't be loaded, and on Android the app closes as it starts with nothing on screen. v0.1.0 to v0.2.0 did this: `bare-type` 1.6 (pulled in by sodium-native and bare-crypto through `bare-assert` 1.3) needs Bare 1.37.
+
+`npm run test:addons` reads every addon's prebuilt Android binary and checks each function it needs from the runtime against what bare-ndk's `libbare.so` exports. The Build and Release workflows run the same check on the built APK, so a release that would crash is never published.
+
+When it fails, pin the addon (or whatever pulls it in) to the newest version that passes. Today that's:
+
+- `overrides` in `package.json`: `bare-assert` 1.2 for bare-crypto and sodium-native, and `bare-type` 1.1 for bare-inspect. The tests keep `bare-assert` 1.3, which bare-tap needs and which only runs on the `bare` CLI.
+- `bare-fetch` 3.0.1 exactly: 3.0.2 and later add `bare-performance`, which needs Bare 1.27.
+- `bare-module` 6.3: 6.4 needs Bare functions newer than 1.25.
+
+These pins go once the app is on bare-native 0.3 (Bare 1.38), which needs a sveltekit-adapter-bare built for it: 0.2 calls `webView.loadURL()`, which 0.3 replaced with `webView.url`, and the adapter's 1.0.0 on npm depends on a local folder and can't be installed.
 
 ## Coverage
 
