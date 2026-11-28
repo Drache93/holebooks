@@ -2,7 +2,9 @@
     import type { PageProps } from "./$types";
     import BookCover from "$lib/BookCover.svelte";
     import ThemeToggle from "$lib/ThemeToggle.svelte";
-    import { goto } from "$app/navigation";
+    import Toast from "$lib/Toast.svelte";
+    import { goto, replaceState } from "$app/navigation";
+    import { page } from "$app/state";
 
     let { data }: PageProps = $props();
 
@@ -56,6 +58,15 @@
     const nextYear = $derived(
         yearIndex < data.years.length - 1 ? data.years[yearIndex + 1] : null,
     );
+
+    // Drop the import's counts from the address once the toast has gone, so a
+    // reload doesn't show it again.
+    function toastDone() {
+        const url = new URL(page.url);
+        url.searchParams.delete("added");
+        url.searchParams.delete("updated");
+        replaceState(url, page.state);
+    }
 
     function navYear(y: number) {
         goto(`?year=${y}`, { noScroll: true });
@@ -330,6 +341,9 @@
     </main>
 
     <div style="height:60px"></div>
+    {#if data.toast}
+        <Toast message={data.toast} ondone={toastDone} />
+    {/if}
 </div>
 
 <style>
