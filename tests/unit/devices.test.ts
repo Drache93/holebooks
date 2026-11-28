@@ -230,22 +230,34 @@ test('a code stops working when closed', async () => {
 	await phone.close()
 })
 
-test('an edit on one device moves the other’s version on, so its open pages load again', { timeout: 60_000 }, async () => {
-	const { GET } = await import('../../src/routes/api/changes/+server.ts')
+test('an edit on one device is pushed to the other’s open pages, without polling', { timeout: 60_000 }, async () => {
+	const { GET } = await import('../../src/routes/api/events/+server.ts')
 	const { load } = await import('../../src/routes/+page.server.ts')
 	const phone = await device()
 	const laptop = await device()
 	await link(phone, laptop)
 
-	// What the laptop's open shelf asks every so often.
-	const version = async () => (await (await GET({ locals: { app: laptop } } as never)).json()).version
-	const shelf = async () => (await load({ locals: { app: laptop }, url: new URL('http://holebooks.test/') } as never)) as { planned: { title: string }[] }
-	const before = await version()
-	expect(await version(), 'no change, same version').toBe(before)
+	// The laptop's open page, listening.
+	const abort = new AbortController()
+	const res = await GET({ locals: { app: laptop }, request: new Request('http://holebooks.test/api/events', { signal: abort.signal }) } as never)
+	expect(res.headers.get('content-type')).toBe('text/event-stream')
+	const reader = res.body!.getReader()
+	let heard = ''
+	const until = async (text: string) => {
+		while (!heard.includes(text)) heard += new TextDecoder().decode((await reader.read()).value)
+	}
+	await until(': listening')
 
 	await books.createBook(phone.db!, { ...BOOK, title: 'From the phone' })
-	await eventually(async () => (await version()) !== before)
-	expect((await shelf()).planned.map((b) => b.title)).toContain('From the phone')
+	await until('event: library')
+	const shelf = (await load({ locals: { app: laptop }, url: new URL('http://holebooks.test/') } as never)) as { planned: { title: string }[] }
+	expect(shelf.planned.map((b) => b.title)).toContain('From the phone')
+
+	// A closed page stops listening.
+	const listening = laptop.listenerCount('changed')
+	await reader.cancel()
+	expect(laptop.listenerCount('changed')).toBe(listening - 1)
+	abort.abort()
 
 	await laptop.close()
 	await phone.close()

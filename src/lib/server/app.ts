@@ -34,6 +34,11 @@ const PAUSE = 500
 // The longest a cover's address waits for a just-added book's cover to arrive.
 const COVER_WAIT = 15000
 
+// What changed, for the pages showing it (they hear it over /api/events):
+// the library, written here or by another device; whether covers are being
+// looked up; the folder copy or backup zip; linking devices.
+export type Change = 'library' | 'covers' | 'backup' | 'devices'
+
 // Which drive this device has open, kept in a local core's user data: the
 // store namespace it lives in, and the drive's block encryption key, which
 // beedrive needs on every open for its blobs cores.
@@ -59,6 +64,7 @@ export default class HolebooksApp extends ReadyResource {
 	_finding = 0
 	// Covers of books just added, still being fetched, by book id.
 	_covers = new Map<string, Promise<boolean>>()
+	_onlibrary = () => this.changed('library')
 
 	constructor(dir: string, opts: AppOptions = {}) {
 		super()
@@ -78,15 +84,15 @@ export default class HolebooksApp extends ReadyResource {
 		const saved = await this._local.getUserData('library')
 		if (saved) {
 			this._current = JSON.parse(b4a.toString(saved))
-			this.db = await openDrive(this.store, this._current!, this.devices.wakeup)
+			this._use(await openDrive(this.store, this._current!, this.devices.wakeup))
 		} else {
-			this.db = await this._create()
+			this._use(await this._create())
 		}
 
 		await this.devices.ready()
 		await this.folder.ready()
 		if (this.lookups) {
-			migrateCoverImages(this.db).catch(console.error)
+			migrateCoverImages(this.db!).catch(console.error)
 			this.findMissingCovers().catch(console.error)
 		}
 	}
@@ -111,7 +117,11 @@ export default class HolebooksApp extends ReadyResource {
 	// Count a lookup, such as an import's, as running until it settles.
 	track<T>(lookup: Promise<T>): Promise<T> {
 		this._finding++
-		const done = () => this._finding--
+		this.changed('covers')
+		const done = () => {
+			this._finding--
+			this.changed('covers')
+		}
 		lookup.then(done, done)
 		return lookup
 	}
@@ -144,11 +154,17 @@ export default class HolebooksApp extends ReadyResource {
 		clearTimeout(timer)
 	}
 
-	// The library's version, changed by any write to it, from this device or
-	// another: which drive is open, and how long its view is.
-	get version(): string {
-		const head = this.db!.version as { key: Uint8Array; length: number }
-		return b4a.toString(head.key, 'hex') + ':' + head.length
+	changed(what: Change): void {
+		this.emit('changed', what)
+	}
+
+	// Hear every change to `db`'s files, made here or arriving from another
+	// device, and stop hearing the drive it replaces.
+	_use(db: DB): void {
+		if (this.db) this.db.view.bee.off('update', this._onlibrary)
+		this.db = db
+		db.view.bee.on('update', this._onlibrary)
+		this.changed('library')
 	}
 
 	async _findMissingCovers(retry: boolean): Promise<CoverSearch> {
@@ -195,7 +211,7 @@ export default class HolebooksApp extends ReadyResource {
 	async _switch(name: string, key: Uint8Array, encryption: string): Promise<DB> {
 		const current = { name, encryption }
 		const old = this.db!
-		this.db = await openDrive(this.store!, current, this.devices.wakeup, key)
+		this._use(await openDrive(this.store!, current, this.devices.wakeup, key))
 		await this._save(current)
 		return old
 	}

@@ -4,7 +4,7 @@
     import BookCover from "$lib/BookCover.svelte";
     import ThemeToggle from "$lib/ThemeToggle.svelte";
     import Toast from "$lib/Toast.svelte";
-    import { goto, replaceState, invalidateAll } from "$app/navigation";
+    import { goto, replaceState } from "$app/navigation";
     import { page } from "$app/state";
 
     let { data }: PageProps = $props();
@@ -51,12 +51,8 @@
         replaceState(url, page.state);
     }
 
-    // While the app looks covers up, each one shows as it arrives.
-    $effect(() => {
-        if (!data.findingCovers) return;
-        const timer = setTimeout(() => invalidateAll(), 2000);
-        return () => clearTimeout(timer);
-    });
+    // While the app looks covers up, each one shows as it arrives: the app
+    // pushes each change (see $lib/live), and the page loads again.
 
     function navYear(y: number) {
         goto(`?year=${y}`, { noScroll: true });

@@ -28,10 +28,13 @@ export class ZipJob {
 	// The zip, once packed, for the download.
 	data: Uint8Array | null = null
 	finished: Promise<void>
+	// Called on each step, for the page showing how far it's got.
+	onchange: () => void
 
-	constructor(db: DB, opts: { save?: Save | null; now?: Date } = {}) {
+	constructor(db: DB, opts: { save?: Save | null; now?: Date; onchange?: () => void } = {}) {
 		this.name = backupFileName(opts.now)
-		this.finished = this._run(db, opts.save ?? null)
+		this.onchange = opts.onchange ?? noop
+		this.finished = this._run(db, opts.save ?? null).finally(() => this.onchange())
 	}
 
 	get busy(): boolean {
@@ -48,12 +51,14 @@ export class ZipJob {
 			this.data = await packBackup(db, (done, total) => {
 				this.done = done
 				this.total = total
+				this.onchange()
 			})
 			if (save === null) {
 				this.state = 'ready'
 				return
 			}
 			this.state = 'saving'
+			this.onchange()
 			const saved = await save(this.name, ZIP_TYPE, this.data)
 			if (saved === null) {
 				this.state = 'cancelled'
@@ -67,3 +72,5 @@ export class ZipJob {
 		}
 	}
 }
+
+function noop() {}

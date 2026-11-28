@@ -12,7 +12,7 @@ import path from 'path'
 import b4a from 'b4a'
 import { docs as androidDocs, type Docs } from 'holebooks-file-picker'
 import type HolebooksApp from './app.ts'
-import type { DB } from './app.ts'
+import type { DB, Change } from './app.ts'
 
 interface Entry {
 	key: string
@@ -41,8 +41,8 @@ export interface FolderStatus {
 // folder chosen, and only these are ever written or removed there.
 const PARTS = ['books', 'covers']
 
-// How often the library is checked for changes. A burst of changes is one
-// sync.
+// How long after the library's last change a sync starts, so a burst of
+// changes is one sync.
 const SETTLE = 1500
 
 // A chosen folder, by its tree URI, and what to call it.
@@ -65,8 +65,9 @@ export default class FolderSync {
 	settle: number
 	_running: Promise<void> | null = null
 	_again = false
-	_timer: ReturnType<typeof setInterval> | null = null
-	_db: DB | null = null
+	_timer: ReturnType<typeof setTimeout> | null = null
+	_watching = false
+	_onchanged: (what: Change) => void
 	// The library's version the folder was last brought up to.
 	_version = ''
 	// What a tree folder holds, by library key, as last written: a stamp of
@@ -77,6 +78,9 @@ export default class FolderSync {
 		this.app = app
 		this.settle = opts.settle ?? SETTLE
 		this.docs = opts.docs === undefined ? androidDocs : opts.docs
+		this._onchanged = (what) => {
+			if (what === 'library') this._later()
+		}
 	}
 
 	get on(): boolean {
@@ -130,6 +134,7 @@ export default class FolderSync {
 		this._written = null
 		this.state = 'off'
 		this.error = null
+		this._changed()
 		await this.app._local.setUserData('folder', null)
 	}
 
@@ -175,7 +180,6 @@ export default class FolderSync {
 
 	async _mirror(): Promise<void> {
 		const db = this.app.db!
-		if (this._db !== db) this._watch()
 		const version = versionOf(db)
 		this.state = 'syncing'
 		this.error = null
@@ -184,6 +188,7 @@ export default class FolderSync {
 		const entries: Entry[] = []
 		for await (const entry of db.list('/', { recursive: true }) as AsyncIterable<Entry>) entries.push(entry)
 		this.total = entries.length
+		this._changed()
 
 		try {
 			if (this.tree) await this._copyToTree(db, this.tree.uri, entries)
@@ -192,9 +197,11 @@ export default class FolderSync {
 			this._version = version
 			this.state = 'synced'
 			this.lastSynced = Date.now()
+			this._changed()
 		} catch (err) {
 			this.state = 'failed'
 			this.error = (err as Error).message
+			this._changed()
 			throw err
 		}
 	}
@@ -203,7 +210,10 @@ export default class FolderSync {
 		const out = new Localdrive(dir)
 		try {
 			const mirror = db.mirror(out, { prune: true })
-			for await (const _ of mirror) this.done = mirror.count.files
+			for await (const _ of mirror) {
+				this.done = mirror.count.files
+				this._changed()
+			}
 			await mirror.done()
 		} finally {
 			await out.close()
@@ -234,6 +244,7 @@ export default class FolderSync {
 				}
 			}
 			this.done++
+			this._changed()
 		}
 		for (const key of [...written.keys()]) {
 			if (keys.has(key)) continue
@@ -243,21 +254,32 @@ export default class FolderSync {
 	}
 
 	// Follow the open library's changes, made here or arriving from another
-	// device, and after joining another library.
+	// device, and after joining another library: the app says when.
 	_watch(): void {
-		this._unwatch()
-		this._db = this.app.db
-		this._timer = setInterval(() => {
-			if (this._running === null && this.state !== 'failed' && versionOf(this.app.db!) !== this._version) {
-				this.sync().catch(noop)
-			}
-		}, this.settle)
+		if (this._watching) return
+		this._watching = true
+		this.app.on('changed', this._onchanged)
 	}
 
 	_unwatch(): void {
-		if (this._timer !== null) clearInterval(this._timer)
+		this._watching = false
+		this.app.off('changed', this._onchanged)
+		if (this._timer !== null) clearTimeout(this._timer)
 		this._timer = null
-		this._db = null
+	}
+
+	// The page showing the copy hears how far it's got.
+	_changed(): void {
+		this.app.changed('backup')
+	}
+
+	// A sync once the library has been still for `settle`.
+	_later(): void {
+		if (this._timer !== null) clearTimeout(this._timer)
+		this._timer = setTimeout(() => {
+			this._timer = null
+			if (this.state !== 'failed' && versionOf(this.app.db!) !== this._version) this.sync().catch(noop)
+		}, this.settle)
 	}
 }
 

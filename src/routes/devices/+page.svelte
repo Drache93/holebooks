@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { enhance } from '$app/forms'
-	import { invalidateAll } from '$app/navigation'
 	import type { PageData, ActionData } from './$types'
 
 	let { data, form }: { data: PageData; form: ActionData } = $props()
@@ -11,13 +10,8 @@
 
 	let busy = $state<string | null>(null)
 
-	// While a code is on show, look every second for a device typing it, so
-	// its user can be asked; while joining, for how far the join has got.
-	$effect(() => {
-		if (!code && busy !== 'join') return
-		const timer = setInterval(() => invalidateAll(), 1000)
-		return () => clearInterval(timer)
-	})
+	// A device asking to join, and how far a join has got, arrive as they
+	// happen: the app pushes them (see $lib/live), and the page loads again.
 
 	function working(what: string) {
 		return () => {
