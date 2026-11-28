@@ -35,7 +35,9 @@ set_target_properties(
   POSITION_INDEPENDENT_CODE ON
 )
 
-find_android_jar(android_jar)
+# The Java compiles against the SDK platform CI installs, while the native
+# code targets the app's minimum (ANDROID_PLATFORM).
+find_android_jar(android_jar PLATFORM android-36)
 
 set(CMAKE_JAVA_COMPILE_FLAGS --release 17)
 
