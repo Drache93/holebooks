@@ -1,14 +1,14 @@
 // Unit tests for the library file: parsing, checking and merging, with no app running.
-import { test, expect } from '@playwright/test'
-import { parseLibrary, planImport, bookKey, libraryFile, FORMAT } from '../src/lib/library'
-import type { Book } from '../src/lib/types'
+import { describe as group, test, expect } from 'vitest'
+import { parseLibrary, planImport, bookKey, libraryFile, FORMAT } from '../../src/lib/library'
+import type { Book } from '../../src/lib/types'
 
 const shelf: Book[] = [
 	{ id: 'a', title: 'Dune', author: 'Frank Herbert', status: 'planned', progress: 0, dateAdded: '2026-01-01' },
 	{ id: 'b', title: 'Piranesi', author: 'Susanna Clarke', status: 'reading', progress: 10, pagesRead: 27, totalPages: 272, dateAdded: '2026-01-02' }
 ]
 
-test.describe('parseLibrary', () => {
+group('parseLibrary', () => {
 	test('reads a file made by libraryFile', () => {
 		const file = libraryFile([{ ...shelf[1], notes: 'Odd and lovely', cover: { contentType: 'image/jpeg', data: 'AAEC' } }])
 		expect(file.format).toBe(FORMAT)
@@ -55,7 +55,7 @@ test.describe('parseLibrary', () => {
 	})
 })
 
-test.describe('planImport', () => {
+group('planImport', () => {
 	test('a new book is created', () => {
 		const plan = planImport(shelf, parseLibrary('[{"title":"Empireland","author":"Sathnam Sanghera"}]'))
 		expect(plan.creates.map((b) => b.title)).toEqual(['Empireland'])
