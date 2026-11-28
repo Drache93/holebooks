@@ -26,3 +26,8 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
 test-results
+
+# Tests
+/coverage
+/.e2e-library
+/playwright-report

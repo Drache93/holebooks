@@ -1,0 +1,13 @@
+{
+  "name": "holebooks-device-tests",
+  "private": true,
+  "type": "module",
+  "description": "Runs tests/bare inside an app on a phone or desktop. Its own package, because bare-native-test needs bare-native 0.3 and the app ships 0.1 (through sveltekit-adapter-bare).",
+  "scripts": {
+    "test": "node run.js"
+  },
+  "devDependencies": {
+    "bare-native": "^0.3.8",
+    "bare-native-test": "^0.1.8"
+  }
+}
