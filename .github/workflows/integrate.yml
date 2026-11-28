@@ -1,5 +1,7 @@
 name: Integrate
-# Type check and the Playwright tests, on every pull request and on main.
+# Type check, unit tests with coverage, the storage tests on Bare and inside a
+# native app, and the Playwright tests, on every pull request and on main.
+# See docs/testing.md for what each one covers.
 on:
   push:
     branches:
@@ -22,10 +24,58 @@ jobs:
           package-manager-cache: false
           node-version: 22
       - run: npm ci
+      # Warnings fail too, so Svelte's accessibility warnings can't pile up.
       - run: npm run check
-  test:
+  unit:
     runs-on: ubuntu-latest
-    name: Test
+    name: Unit and Bare
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          package-manager-cache: false
+          node-version: 22
+      - run: npm ci
+      # Fails below the thresholds in vitest.config.ts.
+      - run: npm run test:unit
+      - run: npm run test:bare
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          path: coverage/
+  device:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: macos-latest
+            platform: darwin
+    runs-on: ${{ matrix.os }}
+    name: In the app / ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          package-manager-cache: false
+          node-version: 22
+      # bare-native loads WebKitGTK as soon as it's imported, and needs a display.
+      - if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkitgtk-6.0-4 xvfb
+      - run: npm ci
+      - if: matrix.platform == 'linux'
+        run: xvfb-run -a npm run test:device -- --platform linux
+      - if: matrix.platform == 'darwin'
+        run: npm run test:device -- --platform darwin
+  e2e:
+    runs-on: ubuntu-latest
+    name: End to end
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,4 +86,11 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm test -- --trace off
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
