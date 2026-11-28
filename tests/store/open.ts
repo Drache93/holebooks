@@ -14,7 +14,8 @@ export function opener(root: string): Opener {
 }
 
 async function openAt(dir: string, seed: boolean): Promise<Library> {
-	const app = new HolebooksApp(dir, { seed })
+	// Covers are fetched only when a case asks, so it can count the requests.
+	const app = new HolebooksApp(dir, { seed, lookups: false })
 	await app.ready()
 	return {
 		db: app.db!,
