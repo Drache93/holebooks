@@ -23,7 +23,10 @@ export function saveFile(name, type, data) {
 // A folder the user chooses, as its tree URI and, where it maps to one, a
 // path on disk the app can write to. Null if they backed out.
 export async function pickFolder() {
-  const uri = await pick.folder()
-  if (uri === null) return null
-  return { uri, path: treeUriToPath(uri) }
+  const picked = await pick.folder()
+  if (picked === null) return null
+  return { uri: picked.uri, name: picked.name, path: treeUriToPath(picked.uri) }
 }
+
+// Files in a chosen folder by its tree URI, wherever it lives.
+export const docs = pick.docs

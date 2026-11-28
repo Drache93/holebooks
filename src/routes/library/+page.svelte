@@ -127,6 +127,7 @@
 							</button>
 							<p class="hint small">In a Holebooks folder there, which a file manager or a backup app can see.</p>
 							<button class="btn quiet folder-btn">Choose another folder</button>
+							<p class="hint small">Any folder the chooser shows, including Google Drive or Proton Drive where they offer folders.</p>
 						{:else}
 							<label class="field">
 								<span>Folder</span>

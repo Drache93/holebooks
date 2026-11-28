@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.ProviderInfo;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import java.io.File;
@@ -114,7 +115,8 @@ public class PickerActivity extends Activity {
           getContentResolver()
               .takePersistableUriPermission(
                   uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-          PickerBridge.picked(uri.toString(), null);
+          // The URI, then what to call the folder, a line each.
+          PickerBridge.picked(uri.toString() + "\n" + folderName(uri), null);
         } else if (request == SAVE) {
           write(uri, PickerBridge.toWrite());
           PickerBridge.picked(name(uri), null);
@@ -126,6 +128,29 @@ public class PickerActivity extends Activity {
       }
     }
     finish();
+  }
+
+  // A chosen folder as the user knows it: the app holding it, then the
+  // folder, such as "Proton Drive › Backups". Empty if neither is known.
+  private String folderName(Uri tree) {
+    String app = null;
+    try {
+      ProviderInfo info = getPackageManager().resolveContentProvider(tree.getAuthority(), 0);
+      if (info != null) app = info.loadLabel(getPackageManager()).toString();
+    } catch (Exception e) {
+      // Unnamed, then.
+    }
+    String folder = null;
+    Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+    try (Cursor cursor =
+        getContentResolver().query(doc, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+      if (cursor != null && cursor.moveToFirst()) folder = cursor.getString(0);
+    } catch (Exception e) {
+      // Unnamed, then.
+    }
+    if (app != null && folder != null && !folder.equals(app)) return app + " › " + folder;
+    if (folder != null) return folder;
+    return app == null ? "" : app;
   }
 
   private void write(Uri uri, byte[] bytes) throws IOException {
