@@ -4,7 +4,7 @@ import { fail } from '@sveltejs/kit'
 export const load: PageServerLoad = async ({ locals }) => {
 	await locals.app?.ready()
 	const devices = locals.app!.devices
-	return { devices: await devices.list(), code: devices.code, asking: devices.asking }
+	return { devices: await devices.list(), code: devices.code, asking: devices.asking, joining: devices.joining }
 }
 
 function nameOf(data: FormData): string {
@@ -41,6 +41,9 @@ export const actions: Actions = {
 			console.error('[devices.join]', err)
 			if ((err as Error).message === 'NOT_LET_IN') {
 				return fail(403, { message: 'The other device didn’t let this one in. Show a new code there and try again.' })
+			}
+			if ((err as Error).message === 'NOT_ARRIVED') {
+				return fail(504, { message: 'The other device let this one in, but the library didn’t arrive. Keep both devices on and on the same network, and try again.' })
 			}
 			return fail(500, { message: 'Couldn’t reach the other device. Is it showing the code?' })
 		}
