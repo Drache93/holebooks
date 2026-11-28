@@ -271,7 +271,7 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: max(12px, var(--inset-top)) 20px 12px;
-		background: var(--surface);
+		background: var(--bg);
 		border-bottom: 1px solid var(--border);
 		position: sticky;
 		top: 0;
@@ -282,8 +282,8 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
-		color: var(--text-3);
-		font-size: 0.875rem;
+		color: var(--text-2);
+		font-size: 0.9rem;
 		font-weight: 500;
 		transition: color 0.15s;
 	}
@@ -291,8 +291,9 @@
 	.back:hover { color: var(--accent); }
 
 	.page-title {
-		font-size: 0.9rem;
-		font-weight: 600;
+		font-family: var(--font-serif);
+		font-size: 1.1rem;
+		font-weight: 500;
 		color: var(--text);
 	}
 
@@ -323,17 +324,15 @@
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: var(--r);
-		padding: 20px;
-		box-shadow: var(--shadow-xs);
+		padding: 22px;
 	}
 
 	.card-label {
 		margin: 0 0 14px;
-		font-size: 0.72rem;
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.09em;
-		color: var(--text-3);
+		font-family: var(--font-serif);
+		font-size: 1.1rem;
+		font-weight: 500;
+		color: var(--text);
 	}
 
 	/* ── OL Search ── */
@@ -352,10 +351,10 @@
 
 	.search-input {
 		width: 100%;
-		padding: 10px 12px 10px 34px;
+		padding: 11px 14px 11px 36px;
 		border: 1px solid var(--border);
-		border-radius: var(--r-sm);
-		background: var(--surface-2);
+		border-radius: 99px;
+		background: var(--bg);
 		color: var(--text);
 		font-size: 0.9rem;
 		outline: none;
@@ -390,10 +389,9 @@
 
 	.results {
 		list-style: none;
-		margin: 8px 0 0;
+		margin: 10px 0 0;
 		padding: 0;
-		border: 1px solid var(--border);
-		border-radius: var(--r-sm);
+		border-top: 1px solid var(--border);
 		overflow: hidden;
 	}
 
@@ -401,11 +399,11 @@
 		width: 100%;
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		padding: 10px 12px;
-		background: var(--surface);
+		gap: 12px;
+		padding: 10px 4px;
+		background: transparent;
 		border: none;
-		border-bottom: 1px solid var(--border-2);
+		border-bottom: 1px solid var(--border);
 		text-align: left;
 		cursor: pointer;
 		transition: background 0.1s;
@@ -419,7 +417,8 @@
 		width: 34px;
 		height: 51px;
 		object-fit: cover;
-		border-radius: 2px;
+		border-radius: 1px 2px 2px 1px;
+		box-shadow: var(--shadow-book);
 		flex-shrink: 0;
 	}
 
@@ -437,8 +436,8 @@
 
 	.r-title {
 		font-family: var(--font-serif);
-		font-size: 0.875rem;
-		font-weight: 600;
+		font-size: 0.95rem;
+		font-weight: 500;
 		color: var(--text);
 		white-space: normal;
 		display: -webkit-box;
@@ -455,8 +454,8 @@
 	}
 
 	.r-meta {
-		font-size: 0.68rem;
-		color: var(--text-4);
+		font-size: 0.7rem;
+		color: var(--text-3);
 		font-variant-numeric: tabular-nums;
 	}
 
@@ -468,8 +467,10 @@
 	.or {
 		margin: 14px 0 0;
 		text-align: center;
-		font-size: 0.75rem;
-		color: var(--text-4);
+		font-family: var(--font-serif);
+		font-style: italic;
+		font-size: 0.85rem;
+		color: var(--text-3);
 	}
 
 	.selected-banner {
@@ -507,19 +508,17 @@
 	.field:last-child { margin-bottom: 0; }
 
 	.field label {
-		font-size: 0.78rem;
+		font-size: 0.8rem;
 		font-weight: 600;
 		color: var(--text-3);
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
 	}
 
 	.text-input {
 		width: 100%;
 		padding: 10px 12px;
-		border: 1px solid var(--border);
+		border: 1px solid var(--rule);
 		border-radius: var(--r-sm);
-		background: var(--surface-2);
+		background: var(--bg);
 		color: var(--text);
 		font-size: 0.9rem;
 		outline: none;
@@ -563,13 +562,13 @@
 	.status-opt {
 		display: flex;
 		align-items: center;
-		padding: 12px 14px;
-		border: 1.5px solid var(--border);
-		border-radius: var(--r-sm);
+		padding: 12px 16px;
+		border: 1px solid var(--rule);
+		border-radius: 99px;
 		font-size: 0.9rem;
 		font-weight: 500;
 		cursor: pointer;
-		color: var(--text-3);
+		color: var(--text-2);
 		transition: all 0.12s;
 	}
 
@@ -577,20 +576,19 @@
 		border-color: var(--accent);
 		background: var(--accent-dim);
 		color: var(--accent);
-		font-weight: 700;
+		font-weight: 600;
 	}
 
 	/* ── Submit ── */
 	.submit-btn {
 		width: 100%;
 		padding: 14px;
-		background: var(--accent);
-		color: var(--on-accent);
+		background: var(--text);
+		color: var(--bg);
 		border: none;
-		border-radius: var(--r-sm);
+		border-radius: 99px;
 		font-size: 1rem;
-		font-weight: 700;
-		letter-spacing: 0.01em;
+		font-weight: 600;
 		transition: opacity 0.15s, transform 0.1s;
 	}
 

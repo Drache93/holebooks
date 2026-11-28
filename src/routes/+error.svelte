@@ -34,8 +34,9 @@
 	h1 {
 		margin: 0 0 12px;
 		font-family: var(--font-serif);
-		font-size: 1.6rem;
-		line-height: 1.25;
+		font-size: 2rem;
+		font-weight: 500;
+		line-height: 1.2;
 		color: var(--text);
 	}
 
@@ -46,11 +47,11 @@
 
 	.home {
 		display: inline-block;
-		padding: 11px 20px;
-		border-radius: var(--r-sm);
-		background: var(--accent);
-		color: var(--on-accent);
-		font-weight: 700;
+		padding: 11px 22px;
+		border-radius: 99px;
+		background: var(--text);
+		color: var(--bg);
+		font-weight: 600;
 		text-decoration: none;
 	}
 </style>

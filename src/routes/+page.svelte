@@ -175,7 +175,7 @@
                 <h2 class="section-label">
                     <span class="label-dot" style="background:var(--accent)"
                     ></span>
-                    Currently Reading
+                    Currently reading
                 </h2>
                 <div class="reading-grid">
                     {#each reading as book (book.id)}
@@ -295,7 +295,7 @@
                 <h2 class="section-label">
                     <span class="label-dot" style="background:var(--text-3)"
                     ></span>
-                    Want to Read
+                    Want to read
                     <span class="label-badge">{planned.length}</span>
                 </h2>
                 <div class="grid">
@@ -348,7 +348,7 @@
 
     /* ══ Stats / goal bar ══ */
     .stats-bar {
-        background: var(--surface);
+        background: var(--bg);
         border-bottom: 1px solid var(--border);
         position: sticky;
         top: 0;
@@ -376,34 +376,32 @@
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-        padding-right: 18px;
+        padding-right: 28px;
     }
 
     .stat-n {
-        font-size: 1.4rem;
-        font-weight: 700;
+        font-family: var(--font-serif);
+        font-size: 1.75rem;
+        font-weight: 500;
         line-height: 1;
         color: var(--text);
-        font-variant-numeric: tabular-nums;
+        font-variant-numeric: tabular-nums lining-nums;
     }
 
     .stat-l {
-        font-size: 0.68rem;
-        font-weight: 500;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-size: 0.82rem;
         color: var(--text-3);
-        margin-top: 2px;
+        margin-top: 3px;
     }
 
     .stat-dot {
-        width: 4px;
-        height: 4px;
-        border-radius: 50%;
+        width: 1px;
+        height: 30px;
         background: var(--border);
-        margin-right: 18px;
+        margin-right: 28px;
         flex-shrink: 0;
-        margin-bottom: 10px;
     }
 
     /* Phones: the four counts share the row with the theme button, so they
@@ -428,7 +426,7 @@
         }
 
         .stat-n {
-            font-size: 1.2rem;
+            font-size: 1.4rem;
         }
     }
 
@@ -441,7 +439,7 @@
 
     .goal-track {
         flex: 1;
-        height: 8px;
+        height: 3px;
         background: var(--border);
         border-radius: 99px;
         overflow: hidden;
@@ -464,8 +462,9 @@
     }
 
     .goal-pct {
-        font-size: 0.82rem;
-        font-weight: 700;
+        font-family: var(--font-serif);
+        font-size: 0.9rem;
+        font-weight: 600;
         color: var(--accent);
         white-space: nowrap;
         flex-shrink: 0;
@@ -493,7 +492,7 @@
 
     .search-ico {
         position: absolute;
-        left: 11px;
+        left: 13px;
         top: 50%;
         transform: translateY(-50%);
         color: var(--text-4);
@@ -502,16 +501,16 @@
 
     .search-input {
         width: 100%;
-        padding: 9px 12px 9px 34px;
+        padding: 10px 14px 10px 36px;
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: var(--r-sm);
+        border-radius: 99px;
         color: var(--text);
         font-size: 0.9rem;
         outline: none;
         transition:
-            border-color 0.15s,
-            box-shadow 0.15s;
+        border-color 0.15s,
+        box-shadow 0.15s;
     }
 
     .search-input::placeholder {
@@ -528,17 +527,17 @@
         display: inline-flex;
         align-items: center;
         gap: 7px;
-        padding: 9px 18px;
-        background: var(--accent);
-        color: var(--on-accent);
-        border-radius: var(--r-sm);
+        padding: 10px 20px;
+        background: var(--text);
+        color: var(--bg);
+        border-radius: 99px;
         font-weight: 600;
         font-size: 0.875rem;
         white-space: nowrap;
         flex-shrink: 0;
         transition:
-            opacity 0.15s,
-            transform 0.1s;
+        opacity 0.15s,
+        transform 0.1s;
     }
 
     .add-btn:hover {
@@ -570,42 +569,33 @@
 
     /* ══ Sections ══ */
     .section {
-        margin-top: 44px;
+        margin-top: 52px;
     }
 
     .section-label {
         display: flex;
-        align-items: center;
-        gap: 8px;
-        margin: 0 0 16px;
-        font-size: 0.72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-        color: var(--text-3);
+        align-items: baseline;
+        gap: 10px;
+        margin: 0 0 20px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+        font-family: var(--font-serif);
+        font-size: 1.4rem;
+        font-weight: 500;
+        line-height: 1.2;
+        color: var(--text);
     }
 
     .label-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        flex-shrink: 0;
+        display: none;
     }
 
     .label-badge {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        height: 18px;
-        min-width: 18px;
-        padding: 0 5px;
-        background: var(--border);
-        border-radius: 99px;
-        font-size: 0.62rem;
-        font-weight: 700;
+        font-family: var(--font-ui);
+        font-size: 0.8rem;
+        font-weight: 500;
         color: var(--text-3);
-        letter-spacing: 0;
-        margin-left: 2px;
+        font-variant-numeric: tabular-nums;
     }
 
     /* ══ Year nav ══ */
@@ -653,8 +643,8 @@
 
     .welcome {
         margin: 32px 0 40px;
-        padding: 32px 24px;
-        border: 1px dashed var(--border);
+        padding: 40px 24px;
+        border: 1px dashed var(--rule);
         border-radius: var(--r-lg);
         text-align: center;
     }
@@ -662,7 +652,8 @@
     .welcome-title {
         margin: 0 0 8px;
         font-family: var(--font-serif);
-        font-size: 1.3rem;
+        font-size: 1.6rem;
+        font-weight: 500;
         color: var(--text);
     }
 
@@ -686,7 +677,7 @@
     .reading-grid {
         display: grid;
         grid-template-columns: 1fr;
-        gap: 12px;
+        gap: 0 32px;
     }
 
     @media (min-width: 600px) {
@@ -703,28 +694,22 @@
 
     .rc {
         display: flex;
-        gap: 16px;
+        gap: 18px;
         align-items: flex-start;
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: var(--r);
-        padding: 16px;
-        box-shadow: var(--shadow-xs);
-        transition:
-            box-shadow 0.2s,
-            transform 0.2s;
+        padding: 16px 0;
+        border-bottom: 1px solid var(--border);
+        transition: background 0.2s;
     }
 
     .rc:hover {
-        box-shadow: var(--shadow);
-        transform: translateY(-2px);
+        background: linear-gradient(90deg, transparent, var(--accent-dim) 50%, transparent);
     }
 
     .rc-cover {
-        width: 70px;
-        min-width: 70px;
-        height: 105px;
-        border-radius: var(--r-xs);
+        width: 72px;
+        min-width: 72px;
+        height: 108px;
+        border-radius: 2px 3px 3px 2px;
         position: relative;
         overflow: hidden;
         flex-shrink: 0;
@@ -742,11 +727,11 @@
     }
 
     .rc-title {
-        margin: 0 0 3px;
+        margin: 0 0 2px;
         font-family: var(--font-serif);
-        font-size: 0.975rem;
-        font-weight: 600;
-        line-height: 1.3;
+        font-size: 1.15rem;
+        font-weight: 500;
+        line-height: 1.25;
         color: var(--text);
         display: -webkit-box;
         -webkit-line-clamp: 3;
@@ -757,18 +742,17 @@
 
     .rc-author {
         margin: 0 0 4px;
-        font-size: 0.8rem;
-        color: var(--text-3);
+        font-size: 0.85rem;
+        color: var(--text-2);
         font-weight: 500;
     }
 
     .rc-genre {
         display: inline-block;
-        font-size: 0.68rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: var(--text-4);
+        font-family: var(--font-serif);
+        font-style: italic;
+        font-size: 0.82rem;
+        color: var(--text-3);
         margin-bottom: auto;
     }
 
@@ -777,11 +761,11 @@
     }
 
     .rc-bar {
-        height: 4px;
+        height: 3px;
         background: var(--border);
         border-radius: 99px;
         overflow: hidden;
-        margin-bottom: 5px;
+        margin-bottom: 6px;
     }
 
     .rc-fill {
@@ -798,14 +782,15 @@
     }
 
     .rc-pct {
-        font-size: 0.78rem;
-        font-weight: 700;
+        font-family: var(--font-serif);
+        font-size: 0.85rem;
+        font-weight: 600;
         color: var(--accent);
     }
 
     .rc-pp {
-        font-size: 0.7rem;
-        color: var(--text-4);
+        font-size: 0.75rem;
+        color: var(--text-3);
         font-variant-numeric: tabular-nums;
     }
 
@@ -813,7 +798,7 @@
     .grid {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        gap: 20px 14px;
+        gap: 24px 16px;
     }
 
     @media (min-width: 460px) {
@@ -852,7 +837,7 @@
     .tile-cover {
         aspect-ratio: 2/3;
         width: 100%;
-        border-radius: var(--r-xs);
+        border-radius: 2px 4px 4px 2px;
         position: relative;
         overflow: hidden;
         display: flex;
@@ -897,9 +882,9 @@
     .tile-title {
         margin: 0;
         font-family: var(--font-serif);
-        font-size: 0.75rem;
-        font-weight: 600;
-        line-height: 1.3;
+        font-size: 0.88rem;
+        font-weight: 500;
+        line-height: 1.25;
         color: var(--text);
         display: -webkit-box;
         -webkit-line-clamp: 2;
@@ -910,7 +895,7 @@
 
     .tile-author {
         margin: 0;
-        font-size: 0.65rem;
+        font-size: 0.72rem;
         color: var(--text-3);
         font-weight: 500;
         white-space: nowrap;
@@ -920,16 +905,16 @@
 
     .tile-pp {
         margin: 0;
-        font-size: 0.6rem;
-        color: var(--text-4);
+        font-size: 0.68rem;
+        color: var(--text-3);
         font-variant-numeric: tabular-nums;
     }
 
     .tile-stars {
         margin: 0;
-        font-size: 0.62rem;
+        font-size: 0.7rem;
         color: var(--accent);
-        letter-spacing: 0.02em;
+        letter-spacing: 0.04em;
     }
 
     /* ══ Empty ══ */

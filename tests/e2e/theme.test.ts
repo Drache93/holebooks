@@ -6,7 +6,7 @@ test.describe('Theme', () => {
 		await page.goto('/')
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'system')
 		const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-		expect(bg).toBe('rgb(15, 17, 21)')
+		expect(bg).toBe('rgb(23, 19, 15)')
 	})
 
 	test('toggle cycles system, light, dark and survives a reload', async ({ page }) => {
@@ -23,6 +23,6 @@ test.describe('Theme', () => {
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 		await expect(page.locator('.theme-toggle')).toHaveAttribute('data-theme-choice', 'dark')
 		const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-		expect(bg).toBe('rgb(15, 17, 21)')
+		expect(bg).toBe('rgb(23, 19, 15)')
 	})
 })

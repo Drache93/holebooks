@@ -328,9 +328,9 @@
 	.text-input {
 		width: 100%;
 		padding: 10px 12px;
-		border: 1px solid var(--border);
+		border: 1px solid var(--rule);
 		border-radius: var(--r-sm);
-		background: var(--surface-2);
+		background: var(--bg);
 		color: var(--text);
 		font: inherit;
 		font-size: 0.875rem;
@@ -373,7 +373,7 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: max(12px, var(--inset-top)) 20px 12px;
-		background: var(--surface);
+		background: var(--bg);
 		border-bottom: 1px solid var(--border);
 		position: sticky;
 		top: 0;
@@ -384,9 +384,10 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
-		color: var(--text-3);
-		font-size: 0.875rem;
+		color: var(--text-2);
+		font-size: 0.9rem;
 		font-weight: 500;
+		transition: color 0.15s;
 	}
 
 	.back:hover {
@@ -394,8 +395,9 @@
 	}
 
 	.page-title {
-		font-size: 0.9rem;
-		font-weight: 600;
+		font-family: var(--font-serif);
+		font-size: 1.1rem;
+		font-weight: 500;
 		color: var(--text);
 	}
 
@@ -415,18 +417,15 @@
 		background: var(--surface);
 		border: 1px solid var(--border);
 		border-radius: var(--r);
-		padding: 20px;
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
+		padding: 22px;
 	}
 
 	.card-label {
-		font-size: 0.72rem;
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		color: var(--text-3);
+		margin: 0 0 14px;
+		font-family: var(--font-serif);
+		font-size: 1.1rem;
+		font-weight: 500;
+		color: var(--text);
 	}
 
 	.hint {
@@ -451,9 +450,9 @@
 		align-items: center;
 		justify-content: center;
 		padding: 10px 18px;
-		border-radius: var(--r-sm);
-		border: 1px solid var(--border);
-		background: var(--surface-2);
+		border-radius: 99px;
+		border: 1px solid var(--rule);
+		background: transparent;
 		color: var(--text);
 		font: inherit;
 		font-weight: 600;

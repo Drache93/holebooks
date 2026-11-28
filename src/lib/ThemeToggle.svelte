@@ -54,9 +54,9 @@
         height: 36px;
         padding: 0;
         background: transparent;
-        border: 1px solid var(--border);
+        border: 1px solid var(--rule);
         border-radius: 50%;
-        color: var(--text-3);
+        color: var(--text-2);
         flex-shrink: 0;
         transition:
             color 0.15s,
@@ -66,6 +66,6 @@
 
     .theme-toggle:hover {
         color: var(--text);
-        background: var(--border-2);
+        background: var(--surface-2);
     }
 </style>

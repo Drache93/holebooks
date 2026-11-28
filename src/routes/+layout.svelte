@@ -14,8 +14,8 @@
     provideTheme(theme);
     followBack();
 
-    const LIGHT = "#F4F4F1";
-    const DARK = "#0F1115";
+    const LIGHT = "#F5F0E6";
+    const DARK = "#17130F";
 </script>
 
 <svelte:head>
