@@ -196,6 +196,11 @@ function fields(book: Book | BookPatch): Record<string, unknown> {
 	return Object.fromEntries(Object.entries(book).filter(([, v]) => v !== undefined && v !== null))
 }
 
+// Whether the book has a picture saved: a photo, or a cover fetched before.
+export function hasCover(db: DB, bookId: string): Promise<boolean> {
+	return db.exists(coverPath(bookId))
+}
+
 export async function migrateCoverImages(db: DB): Promise<void> {
 	for (const book of await getAllBooks(db)) {
 		if (!book.coverUrl) continue

@@ -8,6 +8,7 @@ import path from 'path'
 import { seedIfEmpty, migrateCoverImages, putBook, putCover, getAllBooks } from './books.ts'
 import { readLegacy } from './legacy.ts'
 import Devices from './devices.ts'
+import { findMissingCovers, type CoverSearch } from './library.ts'
 
 // The library: a beedrive of book files, shared by every linked device.
 export type DB = Beedrive
@@ -18,7 +19,15 @@ export interface AppOptions {
 	// Options for the Hyperswarm that links devices, such as a DHT of its own
 	// for tests.
 	swarm?: object
+	// Leave out looking up missing covers on open, for tests that count
+	// requests.
+	lookups?: boolean
 }
+
+// How long a book Open Library had no cover for is left before it's looked up
+// again, and the wait between searches when the app looks on its own.
+const RETRY_AFTER = 30 * 24 * 60 * 60 * 1000
+const PAUSE = 500
 
 // Which drive this device has open, kept in a local core's user data: the
 // store namespace it lives in, and the drive's block encryption key, which
@@ -36,11 +45,14 @@ export default class HolebooksApp extends ReadyResource {
 	devices: Devices
 	_local: any = null
 	_current: Current | null = null
+	lookups: boolean
+	_lookup: Promise<unknown> = Promise.resolve()
 
 	constructor(dir: string, opts: AppOptions = {}) {
 		super()
 		this.dir = dir
 		this.seed = opts.seed !== false
+		this.lookups = opts.lookups !== false
 		this.devices = new Devices(this, { swarm: opts.swarm })
 	}
 
@@ -60,6 +72,38 @@ export default class HolebooksApp extends ReadyResource {
 
 		await this.devices.ready()
 		migrateCoverImages(this.db).catch(console.error)
+		if (this.lookups) this.findMissingCovers().catch(console.error)
+	}
+
+	// Look up covers for books that have none, such as those imported before
+	// imports did. A book Open Library had no cover for is left alone for a
+	// month, unless `retry`; that's kept on this device only. One search at a
+	// time: a second call waits for the first.
+	async findMissingCovers(opts: { retry?: boolean } = {}): Promise<CoverSearch> {
+		const last = this._lookup
+		const run = last.catch(noop).then(() => this._findMissingCovers(opts.retry === true))
+		this._lookup = run
+		return run
+	}
+
+	async _findMissingCovers(retry: boolean): Promise<CoverSearch> {
+		const now = Date.now()
+		const saved = await this._local.getUserData('cover-lookups')
+		const tried: Record<string, number> = saved ? JSON.parse(b4a.toString(saved)) : {}
+		const skip = new Set(
+			retry ? [] : Object.keys(tried).filter((id) => now - tried[id] < RETRY_AFTER)
+		)
+
+		const result = await findMissingCovers(this.db!, {
+			skip,
+			pause: retry ? 0 : PAUSE,
+			stopped: () => this.closing !== null
+		})
+		if (this.closing !== null) return result
+
+		for (const id of result.missing) tried[id] = now
+		await this._local.setUserData('cover-lookups', b4a.from(JSON.stringify(tried)))
+		return result
 	}
 
 	// A new library on this device: the books from before beedrive if there
@@ -151,3 +195,5 @@ async function openDrive(store: Corestore, current: Current, key?: Uint8Array): 
 export function createApp(dir = path.join(storage.persistent(), 'holebooks')): HolebooksApp {
 	return new HolebooksApp(dir)
 }
+
+function noop() {}

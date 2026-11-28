@@ -9,6 +9,7 @@
 	let exported = $state('')
 	let copied = $state(false)
 	let busy = $state(false)
+	let finding = $state(false)
 	let chosen = $state('')
 
 	async function showFile() {
@@ -56,6 +57,29 @@
 					<textarea class="file-text export-text" readonly rows="6" onfocus={(e) => e.currentTarget.select()}
 						>{exported}</textarea
 					>
+				{/if}
+			</section>
+
+			<section class="card" aria-labelledby="covers-h">
+				<h2 id="covers-h" class="card-label">Covers</h2>
+				<p class="hint">Looks up a cover on Open Library for every book that has none. Your photos stay as they are.</p>
+				<form
+					method="POST"
+					action="?/covers"
+					use:enhance={() => {
+						finding = true
+						return async ({ update }) => {
+							await update({ reset: false })
+							finding = false
+						}
+					}}
+				>
+					<button type="submit" class="btn covers-btn" disabled={finding}>
+						{finding ? 'Looking…' : 'Find missing covers'}
+					</button>
+				</form>
+				{#if form && 'covers' in form}
+					<p class="msg ok covers-msg" role="status">{form.covers}</p>
 				{/if}
 			</section>
 
@@ -117,7 +141,7 @@
 					</button>
 				</form>
 
-				{#if form?.message}
+				{#if form && 'message' in form}
 					<p class="msg error" role="alert">{form.message}</p>
 				{/if}
 			</section>
@@ -319,6 +343,11 @@
 		font-size: 0.875rem;
 		padding: 10px 12px;
 		border-radius: var(--r-sm);
+	}
+
+	.msg.ok {
+		background: var(--green-dim);
+		color: var(--text);
 	}
 
 	.msg.error {
