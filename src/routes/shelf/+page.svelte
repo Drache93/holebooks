@@ -4,7 +4,7 @@
     import type { Book } from "$lib/types";
     import BookCover from "$lib/BookCover.svelte";
     import Toast from "$lib/Toast.svelte";
-    import { replaceState, invalidateAll } from "$app/navigation";
+    import { replaceState } from "$app/navigation";
     import { page } from "$app/state";
 
     // The whole library: filter by list, search by title or author. On a
@@ -54,12 +54,8 @@
         replaceState(url, page.state);
     }
 
-    // While the app looks covers up, each one shows as it arrives.
-    $effect(() => {
-        if (!data.findingCovers) return;
-        const timer = setTimeout(() => invalidateAll(), 2000);
-        return () => clearTimeout(timer);
-    });
+    // While the app looks covers up, each one shows as it arrives: the app
+    // pushes each change (see $lib/live), and the page loads again.
 </script>
 
 {#snippet tile(book: Book, under: "author" | "stars")}

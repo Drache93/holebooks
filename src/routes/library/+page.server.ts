@@ -125,7 +125,10 @@ export const actions: Actions = {
 	// the page downloads it when it's ready.
 	zip: async ({ locals }) => {
 		const app = locals.app!
-		if (!app.zip?.busy) app.zip = new ZipJob(app.db!, { save: pickerAvailable() ? saveFile : null })
+		if (!app.zip?.busy) app.zip = new ZipJob(app.db!, {
+				save: pickerAvailable() ? saveFile : null,
+				onchange: () => app.changed('backup')
+			})
 		return { zipping: true }
 	}
 }

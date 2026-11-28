@@ -11,6 +11,7 @@
     import AddSheet from "$lib/AddSheet.svelte";
     import Toast from "$lib/Toast.svelte";
     import { page } from "$app/state";
+    import { followChanges } from "$lib/live";
 
     let { data, children } = $props();
 
@@ -19,6 +20,7 @@
     provideTheme(theme);
     followBack();
     followTitlebar();
+    followChanges();
 
     // The sections share one bar; a book, the add form and the library pages
     // keep their own, with a way back.

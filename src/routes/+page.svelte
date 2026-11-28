@@ -1,6 +1,5 @@
 <script lang="ts">
     import { enhance } from "$app/forms";
-    import { invalidateAll } from "$app/navigation";
     import type { PageProps } from "./$types";
     import type { Book } from "$lib/types";
     import BookCover from "$lib/BookCover.svelte";
@@ -35,12 +34,8 @@
         logging = book;
     }
 
-    // While the app looks covers up, each one shows as it arrives.
-    $effect(() => {
-        if (!data.findingCovers) return;
-        const timer = setTimeout(() => invalidateAll(), 2000);
-        return () => clearTimeout(timer);
-    });
+    // While the app looks covers up, each one shows as it arrives: the app
+    // pushes each change (see $lib/live), and the page loads again.
 </script>
 
 {#if data.empty}

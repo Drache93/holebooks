@@ -10,6 +10,10 @@ declare module 'ready-resource' {
 	abstract class ReadyResource {
 		ready(): Promise<void>
 		close(): Promise<void>
+		readonly closing: Promise<void> | null
+		emit(event: string, ...args: any[]): boolean
+		on(event: string, listener: (...args: any[]) => void): this
+		off(event: string, listener: (...args: any[]) => void): this
 		protected abstract _open(): Promise<void>
 		protected abstract _close(): Promise<void>
 	}
@@ -53,6 +57,14 @@ declare module 'blind-pairing' {
 		close(): Promise<void>
 	}
 	export = BlindPairing
+}
+
+declare module 'protomux-wakeup' {
+	class Wakeup {
+		addStream(stream: unknown): void
+		destroy(): void
+	}
+	export = Wakeup
 }
 
 declare module 'hypercore-crypto' {

@@ -1,3 +1,42 @@
+diff --git a/node_modules/sveltekit-adapter-bare/files/handler.js b/node_modules/sveltekit-adapter-bare/files/handler.js
+index b539a38..bd6db5c 100644
+--- a/node_modules/sveltekit-adapter-bare/files/handler.js
++++ b/node_modules/sveltekit-adapter-bare/files/handler.js
+@@ -1,5 +1,6 @@
+ import process from 'bare-process'
+ import Request from 'bare-fetch/request'
++import abort from 'bare-abort-controller'
+ import { ReadableStream } from 'bare-stream/web'
+ 
+ // Platform-specific asset reader. Resolved via the `imports` map in
+@@ -152,11 +153,17 @@ function get_body(req) {
+ const ssr = async (/** @type {any} */ req, /** @type {any} */ res) => {
+   const base_url = `http://${req.headers['host'] ?? 'localhost'}`
+ 
++  // Aborted when the page goes away, as request.signal is in SvelteKit on
++  // Node: an event stream listens for it to stop.
++  const controller = new abort.AbortController()
++  res.on('close', () => controller.abort())
++
+   let request
+   try {
+     request = new Request(base_url + req.url, {
+       method: req.method,
+       headers: req.headers,
++      signal: controller.signal,
+       body: req.method === 'GET' || req.method === 'HEAD' ? undefined : get_body(req)
+     })
+   } catch (e) {
+@@ -188,6 +195,9 @@ const ssr = async (/** @type {any} */ req, /** @type {any} */ res) => {
+ 
+   if (response.body) {
+     const reader = response.body.getReader()
++    // A page that goes away (an event stream it was listening to) cancels the
++    // body, so its source stops and frees what it holds.
++    res.on('close', () => reader.cancel().catch(() => {}))
+     try {
+       for (;;) {
+         const { done, value } = await reader.read()
 diff --git a/node_modules/sveltekit-adapter-bare/files/index.js b/node_modules/sveltekit-adapter-bare/files/index.js
 index a77eb65..0c2c157 100644
 --- a/node_modules/sveltekit-adapter-bare/files/index.js

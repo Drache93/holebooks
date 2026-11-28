@@ -22,7 +22,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 		upNext: books.filter((b) => b.status === 'planned').sort(byAdded),
 		stats,
 		stars: averageRating(finished),
-		empty: books.length === 0,
-		findingCovers: locals.app!.findingCovers
+		empty: books.length === 0
 	}
 }

@@ -3,11 +3,13 @@
 	import { enhance } from '$app/forms'
 	import type { FolderStatus } from '$lib/server/folder'
 	import type { ZipStatus } from '$lib/server/zip'
+	import { onMount } from 'svelte'
+	import { listen } from '$lib/live'
 
 	let { data, form }: PageProps = $props()
 
-	// The folder copy and the backup zip, as the server last said; polled while
-	// either is working, so the page shows how far each has got.
+	// The folder copy and the backup zip, as the server last said: it pushes
+	// each step, so the page shows how far each has got.
 	let live = $state<{ folder: FolderStatus; zip: ZipStatus | null } | null>(null)
 	const folder = $derived(live?.folder ?? data.folder)
 	const zip = $derived(live?.zip ?? data.zip)
@@ -16,17 +18,7 @@
 	let wanted = $state(false)
 	let saving = $state(false)
 
-	// Every 400 ms while working. An interval, not a timeout: the effect runs
-	// again only when `working` changes, so a timeout polled once and the
-	// progress stopped at its first count.
-	$effect(() => {
-		if (!working && !wanted) return
-		const timer = setInterval(async () => {
-			const res = await fetch('/api/backup')
-			if (res.ok) live = await res.json()
-		}, 400)
-		return () => clearInterval(timer)
-	})
+	onMount(() => listen('backup', (status) => (live = status)))
 
 	$effect(() => {
 		if (!wanted || zip?.state === 'packing' || zip?.state === 'saving') return
@@ -39,7 +31,7 @@
 		}
 	})
 
-	// After a form posts, the page's data is fresh: polled status gives way to it.
+	// After a form posts, the page's data is fresh: pushed status gives way to it.
 	const fresh = () => async ({ update }: { update: (opts?: { reset?: boolean }) => Promise<void> }) => {
 		await update({ reset: false })
 		live = null
