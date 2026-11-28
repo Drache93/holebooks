@@ -27,7 +27,7 @@ describe('search', () => {
 		expect(calls[0]).toMatch(/^https:\/\/openlibrary\.org\/search\.json\?q=dune%20herbert&limit=12&/)
 		expect(await res.json()).toEqual([
 			{ title: 'Dune', author: 'Frank Herbert', isbn: '9780441013593', totalPages: 604, genre: 'Science fiction', coverUrl: 'https://covers.openlibrary.org/b/id/42-M.jpg' },
-			{ title: 'No cover', author: '', isbn: '123', coverUrl: 'https://covers.openlibrary.org/b/isbn/123-M.jpg' },
+			{ title: 'No cover', author: '', isbn: '123', coverUrl: 'https://covers.openlibrary.org/b/isbn/123-M.jpg?default=false' },
 			{ title: '', author: '' }
 		])
 	})
@@ -64,7 +64,7 @@ describe('search', () => {
 
 	test('covers come from the cover id first, then the ISBN', () => {
 		expect(toCandidate({ cover_i: 1, isbn: ['2'] }, 'https://c').coverUrl).toBe('https://c/b/id/1-M.jpg')
-		expect(toCandidate({ isbn: ['2'] }, 'https://c').coverUrl).toBe('https://c/b/isbn/2-M.jpg')
+		expect(toCandidate({ isbn: ['2'] }, 'https://c').coverUrl).toBe('https://c/b/isbn/2-M.jpg?default=false')
 	})
 })
 

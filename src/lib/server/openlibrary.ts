@@ -41,7 +41,9 @@ export function toCandidate(doc: OLDoc, covers = COVERS): Candidate {
 	const coverUrl = doc.cover_i
 		? `${covers}/b/id/${doc.cover_i}-M.jpg`
 		: isbn
-			? `${covers}/b/isbn/${isbn}-M.jpg`
+			? // Open Library answers an ISBN it has no cover for with a blank
+				// image unless asked not to.
+				`${covers}/b/isbn/${isbn}-M.jpg?default=false`
 			: undefined
 	return {
 		title: doc.title ?? '',
@@ -73,16 +75,26 @@ export async function searchBooks(
 	return (data.docs ?? []).map((doc) => toCandidate(doc, covers))
 }
 
-// The cover of the edition Open Library ranks first for this title and author,
-// or null if it has none. A result by the same author wins over one that only
-// shares the title.
-export async function findCover(
+// Covers for this title and author, best first: those of a result by the same
+// author, then the rest, and a cover Open Library has by id before one it may
+// have by ISBN. When title and author together find nothing with a cover, the
+// title alone is tried, which finds a translation under its author's other
+// spelling.
+export async function findCovers(
 	title: string,
 	author: string,
 	opts: Sources = {}
-): Promise<string | null> {
-	const found = (await searchBooks(`${title} ${author}`, opts)).filter((c) => c.coverUrl)
+): Promise<string[]> {
+	let found = (await searchBooks(`${title} ${author}`, opts)).filter((c) => c.coverUrl)
+	if (found.length === 0) found = (await searchBooks(title, opts)).filter((c) => c.coverUrl)
+
 	const surname = author.trim().split(/\s+/).pop()?.toLowerCase() ?? ''
-	const byAuthor = found.find((c) => surname && c.author.toLowerCase().includes(surname))
-	return (byAuthor ?? found[0])?.coverUrl ?? null
+	const rank = (c: Candidate) =>
+		(surname && c.author.toLowerCase().includes(surname) ? 0 : 2) +
+		(c.coverUrl!.includes('/b/isbn/') ? 1 : 0)
+	const urls = found
+		.map((c, i) => ({ c, i }))
+		.sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i)
+		.map(({ c }) => c.coverUrl!)
+	return [...new Set(urls)]
 }

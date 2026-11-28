@@ -47,6 +47,7 @@ export default class HolebooksApp extends ReadyResource {
 	_current: Current | null = null
 	lookups: boolean
 	_lookup: Promise<unknown> = Promise.resolve()
+	_finding = 0
 
 	constructor(dir: string, opts: AppOptions = {}) {
 		super()
@@ -83,7 +84,21 @@ export default class HolebooksApp extends ReadyResource {
 		const last = this._lookup
 		const run = last.catch(noop).then(() => this._findMissingCovers(opts.retry === true))
 		this._lookup = run
-		return run
+		return this.track(run)
+	}
+
+	// Whether covers are being looked up now, so the shelf can show each one
+	// as it arrives.
+	get findingCovers(): boolean {
+		return this._finding > 0
+	}
+
+	// Count a lookup, such as an import's, as running until it settles.
+	track<T>(lookup: Promise<T>): Promise<T> {
+		this._finding++
+		const done = () => this._finding--
+		lookup.then(done, done)
+		return lookup
 	}
 
 	async _findMissingCovers(retry: boolean): Promise<CoverSearch> {

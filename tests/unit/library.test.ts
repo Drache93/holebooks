@@ -130,7 +130,9 @@ describe('import', () => {
 		const result = await importLibrary(ctx.app.db!, JSON.parse(text).books)
 		await result.covers
 
-		expect(asked).toHaveLength(17)
+		// Empireland again by title alone, after title and author found nothing.
+		expect(asked).toHaveLength(18)
+		expect(asked.at(-1)).toBe('Empireland')
 		const books = await getAllBooks(ctx.app.db!)
 		expect(books.filter((b) => b.coverUrl)).toHaveLength(16)
 		expect(books.find((b) => b.title === 'Empireland')?.coverUrl).toBeUndefined()

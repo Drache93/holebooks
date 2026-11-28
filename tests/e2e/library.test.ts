@@ -155,14 +155,10 @@ test.describe('Library — import', () => {
 		const t = `Dune ${run}`
 		await importText(page, JSON.stringify([{ title: t, author: 'Frank Herbert' }]))
 		await expectImported(page, 'Imported 1 book')
-		await expect
-			.poll(async () => {
-				const file = await (await request.get('/api/library')).json()
-				return file.books.find((b: { title: string }) => b.title === t)?.coverUrl
-			})
-			.toMatch(/\/b\/id\/42-M\.jpg$/)
-		await page.reload()
-		await expect(page.locator('.tile').filter({ hasText: t }).locator('img')).toBeVisible()
+		// The shelf shows it as it arrives, without a reload.
+		await expect(page.locator('.tile').filter({ hasText: t }).locator('img')).toBeVisible({ timeout: 10_000 })
+		const file = await (await request.get('/api/library')).json()
+		expect(file.books.find((b: { title: string }) => b.title === t)?.coverUrl).toMatch(/\/b\/id\/42-M\.jpg$/)
 	})
 })
 
