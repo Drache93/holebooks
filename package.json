@@ -69,6 +69,7 @@
     "beedrive": "git+https://github.com/Drache93/beedrive.git#e3c15fa359a04d6c97d1d8b5154c55655a2f384e",
     "blind-pairing": "^2.3.1",
     "corestore": "^7.16.1",
+    "holebooks-file-picker": "file:packages/file-picker",
     "hyperbee2": "^2.22.0",
     "hypercore-crypto": "^3.7.0",
     "hyperdb": "^6.11.2",

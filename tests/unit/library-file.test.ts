@@ -1,6 +1,6 @@
 // Unit tests for the library file: parsing, checking and merging, with no app running.
 import { describe as group, test, expect } from 'vitest'
-import { parseLibrary, planImport, bookKey, libraryFile, FORMAT } from '../../src/lib/library'
+import { parseLibrary, planImport, bookKey, libraryFile, importedMessage, FORMAT } from '../../src/lib/library'
 import type { Book } from '../../src/lib/types'
 
 const shelf: Book[] = [
@@ -89,5 +89,15 @@ group('planImport', () => {
 		expect(bookKey({ title: ' Foundation  and Empire', author: 'Isaac Asimov' })).toBe(
 			bookKey({ title: 'foundation and empire', author: 'ISAAC ASIMOV ' })
 		)
+	})
+})
+
+group('importedMessage', () => {
+	test('counts the books added, and those updated', () => {
+		expect(importedMessage(17, 0)).toBe('Imported 17 books')
+		expect(importedMessage(1, 0)).toBe('Imported 1 book')
+		expect(importedMessage(0, 1)).toBe('Updated 1 book')
+		expect(importedMessage(0, 3)).toBe('Updated 3 books')
+		expect(importedMessage(2, 1)).toBe('Imported 2 books, updated 1')
 	})
 })

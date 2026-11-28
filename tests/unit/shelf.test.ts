@@ -15,6 +15,7 @@ type Shelf = {
 	stats: ReturnType<typeof computeYearStats>
 	year: number
 	years: number[]
+	toast: string | null
 }
 
 async function shelf(query = ''): Promise<Shelf> {
@@ -148,5 +149,18 @@ describe('add a book', () => {
 		const err = await thrown(() => addForm({ title: 'T', author: 'A', status: 'reading' }))
 		const book = await getBook(ctx.app.db!, (err as { location: string }).location.split('/').pop()!)
 		expect(book?.dateStarted).toBe(new Date().toISOString().slice(0, 10))
+	})
+})
+
+describe('after an import', () => {
+	test('the shelf says what came in', async () => {
+		expect((await shelf('?added=17&updated=0')).toast).toBe('Imported 17 books')
+		expect((await shelf('?added=1&updated=2')).toast).toBe('Imported 1 book, updated 2')
+		expect((await shelf('?added=nonsense')).toast).toBe('Imported 0 books')
+	})
+
+	test('and says nothing otherwise', async () => {
+		expect((await shelf()).toast).toBe(null)
+		expect((await shelf(`?year=${year}`)).toast).toBe(null)
 	})
 })

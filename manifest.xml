@@ -11,5 +11,7 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+    <!-- The file chooser for imports, from packages/bare-file-picker-android. -->
+    <activity android:name="bare.file.picker.android.PickerActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
   </application>
 </manifest>
