@@ -1,5 +1,5 @@
 diff --git a/node_modules/sveltekit-adapter-bare/files/index.js b/node_modules/sveltekit-adapter-bare/files/index.js
-index a77eb65..3ddc802 100644
+index a77eb65..861bd74 100644
 --- a/node_modules/sveltekit-adapter-bare/files/index.js
 +++ b/node_modules/sveltekit-adapter-bare/files/index.js
 @@ -1,9 +1,11 @@
@@ -71,7 +71,7 @@ index a77eb65..3ddc802 100644
  process.on('SIGINT', shutdown)
  process.on('SIGTERM', shutdown)
  
-+listenForBack().catch((err) => console.error('back handler failed:', err))
++listenForBack(() => close().then(() => Bare.exit(0))).catch((err) => console.error('back handler failed:', err))
 +
  server.listen(requested_port, host, () => {
    // `port: 0` asks the OS for a free port; read the real one back so the
@@ -94,23 +94,30 @@ index a77eb65..3ddc802 100644
    // Without this the process keeps running after the window is gone.
 diff --git a/node_modules/sveltekit-adapter-bare/files/lib/back.js b/node_modules/sveltekit-adapter-bare/files/lib/back.js
 new file mode 100644
-index 0000000..300ed6c
+index 0000000..707a481
 --- /dev/null
 +++ b/node_modules/sveltekit-adapter-bare/files/lib/back.js
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,44 @@
 +// Android's back button and edge swipe. Without a handler Android ends the
 +// activity, which ends Bare. Instead the page goes back in its own history: it
 +// listens on /__back (an event stream) and, at its first page, asks the app to
 +// close with a POST there. Elsewhere /__back isn't served.
++//
++// Closing doesn't finish the activity: bare-ndk 0.3.8 crashes tearing Bare down
++// when Android destroys it (a null pointer in a bare-ndk callback inside
++// bare_teardown, seen on the emulator). So `exit` closes what the app holds
++// and ends the process itself.
 +const clients = new Set()
 +let back = null
++let exit = null
 +
-+export async function listenForBack() {
++export async function listenForBack(onexit) {
 +  if (Bare.platform !== 'android') return
 +  back = (await import('bare-navigation-android')).default
++  exit = onexit
 +  back.on('back', () => {
 +    console.log(`back: ${clients.size ? 'to the page' : 'closing'}`)
-+    if (clients.size === 0) return back.close()
++    if (clients.size === 0) return exit()
 +    for (const res of clients) res.write('data: back\n\n')
 +  })
 +}
@@ -121,7 +128,7 @@ index 0000000..300ed6c
 +  if (req.method === 'POST') {
 +    console.log('back: closing from the first page')
 +    res.end()
-+    back.close()
++    exit()
 +    return true
 +  }
 +  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' })
