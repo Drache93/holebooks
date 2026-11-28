@@ -12,9 +12,9 @@
 	let busy = $state<string | null>(null)
 
 	// While a code is on show, look every second for a device typing it, so
-	// its user can be asked.
+	// its user can be asked; while joining, for how far the join has got.
 	$effect(() => {
-		if (!code) return
+		if (!code && busy !== 'join') return
 		const timer = setInterval(() => invalidateAll(), 1000)
 		return () => clearInterval(timer)
 	})
@@ -128,12 +128,28 @@
 						{busy === 'join' ? 'Linking…' : 'Join'}
 					</button>
 				</form>
+				{#if busy === 'join'}
+					<p class="joining" role="status">
+						{#if data.joining === 'arriving'}
+							Let in. Getting the library from the other device…
+						{:else if data.joining === 'copying'}
+							Adding this device’s books to the library…
+						{:else}
+							Waiting for the other device. Open Devices there and tap Allow. This stops after three minutes.
+						{/if}
+					</p>
+				{/if}
 			</section>
 		</div>
 	</main>
 </div>
 
 <style>
+	.joining {
+		margin-top: 12px;
+		color: var(--text-2);
+	}
+
 	.page {
 		min-height: 100dvh;
 		background: var(--bg);

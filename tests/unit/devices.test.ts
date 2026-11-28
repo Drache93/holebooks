@@ -45,11 +45,15 @@ async function link(phone: HolebooksApp, laptop: HolebooksApp): Promise<void> {
 	const code = await phone.devices.open('Phone')
 	await phone.devices.announced()
 	const joined = laptop.devices.join(code.toUpperCase(), 'Laptop')
-	// The phone's user is asked first, and allows it.
+	// The laptop says what it's waiting for, and the phone's user is asked
+	// first, and allows it.
+	expect(laptop.devices.joining).toBe('waiting')
 	await eventually(async () => phone.devices.asking !== null)
 	expect(phone.devices.asking).toEqual({ name: 'Laptop' })
+	expect(laptop.devices.joining).toBe('waiting')
 	phone.devices.allow()
 	expect(await joined).toBe(true)
+	expect(laptop.devices.joining).toBe(null)
 }
 
 const BOOK = { title: 'Middlemarch', author: 'George Eliot', status: 'planned' as const, progress: 0 }
@@ -164,6 +168,7 @@ test('a device the user denies is kept out, and gets nothing', { timeout: 60_000
 	await eventually(async () => phone.devices.code === null)
 
 	await expect(joined).rejects.toThrow('NOT_LET_IN')
+	expect(laptop.devices.joining).toBe(null)
 	expect(await phone.devices.list()).toHaveLength(1)
 	expect(await books.getAllBooks(laptop.db!), 'the laptop keeps its own library').toEqual([])
 

@@ -53,6 +53,10 @@ export default class Devices {
 	code: string | null = null
 	// A device that typed the code, waiting for this device's user to allow it.
 	asking: { name: string } | null = null
+	// Where a join this device started is: waiting to be let in by the other
+	// device, waiting for the library to arrive, or copying this device's books
+	// into it. Null when there's none.
+	joining: 'waiting' | 'arriving' | 'copying' | null = null
 	_decide: ((allowed: boolean) => void) | null = null
 	_member: any = null
 	_expiry: ReturnType<typeof setTimeout> | null = null
@@ -175,33 +179,42 @@ export default class Devices {
 
 		const { seed, key } = keys(code)
 		const { invite } = BlindPairing.createInvite(key, { seed })
-		const next = await this.app._nextWriter()
-		const userData = b4a.from(
-			JSON.stringify({ name: clip(name), writer: hex(next.key) })
-		)
+		this.joining = 'waiting'
+		try {
+			const next = await this.app._nextWriter()
+			const userData = b4a.from(JSON.stringify({ name: clip(name), writer: hex(next.key) }))
+			const answer = await this._letIn(invite, userData)
+			this._unshare()
+			const old = await this.app._switch(next.name, b4a.from(answer.key, 'hex'), answer.encryption)
+			this._share()
+			this.joining = 'arriving'
+			await this._arrived()
+			this.joining = 'copying'
+			await this.app._adopt(old)
+		} finally {
+			this.joining = null
+		}
+		return true
+	}
 
+	// Until the other device lets this one in, and its answer: the drive's key
+	// and encryption key. Rejects NOT_LET_IN after `letIn`.
+	async _letIn(invite: Uint8Array, userData: Uint8Array): Promise<{ key: string; encryption: string }> {
 		this._pairing()
 		let candidate: any = null
 		let timer: ReturnType<typeof setTimeout> | null = null
 		const result = await new Promise<any>((resolve, reject) => {
 			candidate = this.pairing.addCandidate({ invite, userData, onadd: resolve })
 			timer = setTimeout(() => reject(new Error('NOT_LET_IN')), this.letIn)
-		}).finally(() => {
-			clearTimeout(timer!)
-		}).catch(async (err) => {
-			await candidate.close()
-			throw err
 		})
+			.finally(() => clearTimeout(timer!))
+			.catch(async (err) => {
+				await candidate.close()
+				throw err
+			})
 		// Signed with the invite's key, which only the code gives: blind-pairing
 		// checks that before this.
-		const answer = JSON.parse(b4a.toString(result.data))
-
-		this._unshare()
-		const old = await this.app._switch(next.name, b4a.from(answer.key, 'hex'), answer.encryption)
-		this._share()
-		await this._arrived()
-		await this.app._adopt(old)
-		return true
+		return JSON.parse(b4a.toString(result.data))
 	}
 
 	// Take a device off this library. Its books stay. A device can remove
@@ -228,9 +241,11 @@ export default class Devices {
 	async _arrived(): Promise<void> {
 		const end = Date.now() + ARRIVE
 		while ((await (this.db as any).getFormatVersion()) === 0 || !this.db.writable) {
-			if (Date.now() > end) throw new Error('The library did not arrive from the other device')
-			await this.db.update()
-			await new Promise((resolve) => setTimeout(resolve, 100))
+			const left = end - Date.now()
+			if (left <= 0) throw new Error('NOT_ARRIVED')
+			// An update can wait on a peer that's gone: never past the deadline.
+			await Promise.race([this.db.update(), sleep(Math.min(left, 1000))])
+			await sleep(100)
 		}
 	}
 
@@ -320,6 +335,10 @@ function clip(name: string): string {
 
 function hex(key: Uint8Array): string {
 	return b4a.toString(key, 'hex')
+}
+
+function sleep(ms: number): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 function noop() {}
