@@ -32,6 +32,15 @@ npm run dev
 
 Opens a browser dev server at `http://localhost:5173`.
 
+## Tests
+
+```sh
+npm test                 # unit tests with coverage, storage on Bare, then Playwright
+npm run test:device -- --platform android   # the storage tests inside an app on a phone
+```
+
+What each layer covers, and how known gaps are tracked, is in [docs/testing.md](docs/testing.md).
+
 ## Build
 
 ```sh
@@ -47,7 +56,7 @@ Every merge to `main` that changes the app is a release (`.github/workflows/rele
 
 The version comes from the [Conventional Commits](https://www.conventionalcommits.org/) since the last tag: `feat:` bumps minor, a breaking change (`feat!:` or `BREAKING CHANGE`) bumps minor while on 0.x and major after 1.0, anything else bumps patch. The first release takes the version in `package.json`. The release has the Android APK and the macOS app attached, with notes generated from the merged pull requests.
 
-Pull requests build both apps (`.github/workflows/build.yml`) and run the type check and Playwright tests (`.github/workflows/integrate.yml`), so a break shows before merging.
+Pull requests build both apps (`.github/workflows/build.yml`) and run the type check and every test layer (`.github/workflows/integrate.yml`), so a break shows before merging.
 
 ### Signing the Android app
 
