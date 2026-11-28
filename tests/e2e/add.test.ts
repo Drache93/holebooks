@@ -63,25 +63,33 @@ test.describe('Add a book', () => {
 		expect((await page.request.get(`/api/books/${id}/cover`)).status()).toBe(200)
 	})
 
-	// UX gap: a search with no results shows nothing at all, so it looks
-	// like the search never ran.
-	test.fail('a search with no results says so', async ({ page }) => {
+	test('a search with no results says so', async ({ page }) => {
 		await page.goto('/add')
 		await page.getByPlaceholder('Search by title, author, or ISBN…').fill('zzzz no such book')
 		await expect(page.getByText(/no (books|results|matches)/i)).toBeVisible({ timeout: 3000 })
 	})
 
-	// UX gap: when Open Library can't be reached (offline, or it's down), the
-	// search quietly shows nothing, with no hint to add the book by hand.
-	test.fail('a failed search says Open Library could not be reached', async ({ page }) => {
+	test('a failed search says Open Library could not be reached', async ({ page }) => {
 		await page.goto('/add')
 		await page.getByPlaceholder('Search by title, author, or ISBN…').fill('offline')
 		await expect(page.getByText(/couldn.t|offline|unavailable|try again/i)).toBeVisible({ timeout: 3000 })
 	})
 
-	// Bug: "Already read" books have no finish date, so they appear on no
-	// shelf, in no year: the book seems to vanish.
-	test.fail('a book added as "Already read" is on the shelf', async ({ page }) => {
+	test('"Already read" asks when it was finished', async ({ page }) => {
+		const name = title('Last spring')
+		const year = new Date().getFullYear() - 1
+		await page.goto('/add')
+		await page.getByLabel('Title *').fill(name)
+		await page.getByLabel('Author *').fill('Ann Author')
+		await page.getByText('Already Read').click()
+		await page.getByLabel('Finished on').fill(`${year}-04-10`)
+		await page.getByRole('button', { name: 'Add to shelf' }).click()
+		await expect(page.locator('.hero-date')).toHaveText(`Finished ${year}-04-10`)
+		await page.goto(`/?year=${year}`)
+		await expect(page.locator('.tile-title', { hasText: name })).toBeVisible()
+	})
+
+	test('a book added as "Already read" is on the shelf', async ({ page }) => {
 		const name = title('Already read')
 		await page.goto('/add')
 		await page.getByLabel('Title *').fill(name)

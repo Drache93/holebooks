@@ -343,6 +343,8 @@
                                     type="date"
                                     name="dateRead"
                                     class="date-input"
+                                    aria-label="Finished on"
+                                    max={new Date().toISOString().slice(0, 10)}
                                     bind:value={finishDate}
                                 />
                             {/if}
@@ -354,7 +356,7 @@
 
             {/if}
 
-            <!-- Start reading -->
+            <!-- Start reading (or read a finished book again) -->
             {#if book.status === "planned"}
                 <div class="card anim">
                     <p class="card-label">Ready to start?</p>
@@ -427,6 +429,20 @@
                             </div>
                         {/if}
                     </div>
+                </div>
+            {/if}
+
+            {#if book.status === "read"}
+                <div class="card card-flat anim">
+                    <p class="card-label">Read it again?</p>
+                    <p class="card-hint">Moves it back to Currently Reading, from page 1</p>
+                    <form
+                        method="POST"
+                        action="?/startReading"
+                        use:enhance={mkEnhance()}
+                    >
+                        <button class="btn-ghost">Start again</button>
+                    </form>
                 </div>
             {/if}
 
@@ -553,6 +569,18 @@
                                 bind:value={editPages}
                             />
                         </div>
+                        {#if book.status === "read"}
+                            <div class="edit-field">
+                                <label for="ed-finished">Finished on</label>
+                                <input
+                                    id="ed-finished"
+                                    name="dateRead"
+                                    type="date"
+                                    class="text-input"
+                                    value={book.dateRead ?? ""}
+                                />
+                            </div>
+                        {/if}
                         <button class="btn-primary">Save changes</button>
                     </form>
                 {/if}
@@ -772,7 +800,7 @@
     .hero-date {
         margin: 2px 0 0;
         font-size: 0.78rem;
-        color: rgba(255, 255, 255, 0.45);
+        color: rgba(255, 255, 255, 0.7);
     }
 
     /* ── Cards layout ── */
@@ -954,7 +982,8 @@
         background: none;
         border: none;
         padding: 0 2px;
-        color: var(--border);
+        /* Empty stars must still be visible (3:1) so they read as buttons. */
+        color: var(--text-4);
         transition:
             color 0.1s,
             transform 0.1s;

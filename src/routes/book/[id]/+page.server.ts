@@ -9,6 +9,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	return { book }
 }
 
+// A patch where null removes the field.
+type Patch = Parameters<typeof updateBook>[2]
+
 function today() {
 	return new Date().toISOString().slice(0, 10)
 }
@@ -32,6 +35,7 @@ export const actions: Actions = {
 				pagesRead = Number(raw)
 				if (isNaN(pagesRead) || pagesRead < 0) return fail(400, { message: 'Invalid pages' })
 				const total = book.totalPages ?? 0
+				if (total > 0) pagesRead = Math.min(pagesRead, total)
 				progress = total > 0 ? Math.min(100, Math.round((pagesRead / total) * 100)) : 0
 			} else {
 				progress = Math.min(100, Math.max(0, Number(pct) || 0))
@@ -47,10 +51,15 @@ export const actions: Actions = {
 
 	startReading: async ({ params, locals }) => {
 		try {
-			await updateBook(locals.app!.db!, params.id, {
+			const db = locals.app!.db!
+			const book = await getBook(db, params.id)
+			if (!book) return fail(404, { message: 'Not found' })
+			// A paused book carries on where it was; a finished one starts over.
+			const again = book.status === 'read'
+			await updateBook(db, params.id, {
 				status: 'reading',
-				progress: 0,
-				pagesRead: 0,
+				progress: again ? 0 : book.progress,
+				pagesRead: again ? 0 : (book.pagesRead ?? 0),
 				dateStarted: today()
 			})
 			return { ok: true }
@@ -62,11 +71,8 @@ export const actions: Actions = {
 
 	stopReading: async ({ params, locals }) => {
 		try {
-			await updateBook(locals.app!.db!, params.id, {
-				status: 'planned',
-				progress: 0,
-				pagesRead: 0
-			})
+			// Keeps the page reached, so starting again carries on from there.
+			await updateBook(locals.app!.db!, params.id, { status: 'planned' })
 			return { ok: true }
 		} catch (err: unknown) {
 			console.error('[stopReading]', err)
@@ -79,9 +85,14 @@ export const actions: Actions = {
 			const data = await request.formData()
 			const rating = Number(data.get('rating')) || undefined
 			const dateRead = String(data.get('dateRead') || '').trim() || today()
-			await updateBook(locals.app!.db!, params.id, {
+			const db = locals.app!.db!
+			const book = await getBook(db, params.id)
+			if (!book) return fail(404, { message: 'Not found' })
+			await updateBook(db, params.id, {
 				status: 'read',
 				progress: 100,
+				// Every page counts towards the year, however far the stepper got.
+				pagesRead: book.totalPages ?? book.pagesRead,
 				dateRead,
 				rating
 			})
@@ -95,8 +106,9 @@ export const actions: Actions = {
 	saveNotes: async ({ params, request, locals }) => {
 		try {
 			const data = await request.formData()
-			const notes = String(data.get('notes') ?? '')
-			await updateBook(locals.app!.db!, params.id, { notes: notes || undefined })
+			const notes = String(data.get('notes') ?? '').trim()
+			// null clears a field; undefined would leave the old notes.
+			await updateBook(locals.app!.db!, params.id, { notes: notes || null } as Patch)
 			return { ok: true }
 		} catch (err: unknown) {
 			console.error('[saveNotes]', err)
@@ -108,7 +120,8 @@ export const actions: Actions = {
 		try {
 			const data = await request.formData()
 			const rating = Number(data.get('rating'))
-			if (rating < 1 || rating > 5) return fail(400, { message: 'Invalid rating' })
+			if (!Number.isInteger(rating) || rating < 1 || rating > 5)
+				return fail(400, { message: 'Invalid rating' })
 			await updateBook(locals.app!.db!, params.id, { rating })
 			return { ok: true }
 		} catch (err: unknown) {
@@ -124,13 +137,15 @@ export const actions: Actions = {
 			const author = String(data.get('author') ?? '').trim()
 			if (!title || !author) return fail(400, { message: 'Title and author are required' })
 
-			const patch: Record<string, unknown> = { title, author }
-			const genre = String(data.get('genre') ?? '').trim()
-			if (genre) patch.genre = genre
-			const totalPages = Number(data.get('totalPages'))
-			if (totalPages > 0) patch.totalPages = totalPages
-
-			await updateBook(locals.app!.db!, params.id, patch as Parameters<typeof updateBook>[2])
+			// An emptied genre or page count is removed (null), not ignored.
+			const genre = String(data.get('genre') ?? '').trim() || null
+			const totalPages = Math.floor(Number(data.get('totalPages'))) || null
+			if (totalPages !== null && totalPages < 0)
+				return fail(400, { message: 'Invalid page count' })
+			const patch: Record<string, unknown> = { title, author, genre, totalPages }
+			const dateRead = String(data.get('dateRead') ?? '').trim()
+			if (dateRead) patch.dateRead = dateRead
+			await updateBook(locals.app!.db!, params.id, patch as Patch)
 			return { ok: true }
 		} catch (err: unknown) {
 			console.error('[editDetails]', err)

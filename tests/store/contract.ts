@@ -135,6 +135,20 @@ export const cases: Record<string, Case> = {
 		await lib.close()
 	},
 
+	async 'null in an update clears the field'(t, opener) {
+		const lib = await opener.open()
+		const book = await books.createBook(lib.db, { ...NEW_BOOK, notes: 'old', genre: 'Classic' })
+		const patch = { notes: null, genre: null, totalPages: null } as unknown as Partial<Book>
+		await books.updateBook(lib.db, book.id, patch)
+		const again = await lib.reopen()
+		const read = await books.getBook(again.db, book.id)
+		t.equal(read?.notes, undefined)
+		t.equal(read?.genre, undefined)
+		t.equal(read?.totalPages, undefined)
+		t.equal(read?.title, 'Middlemarch', 'the rest is kept')
+		await again.close()
+	},
+
 	async 'every optional field round-trips'(t, opener) {
 		const lib = await opener.open()
 		const full: Omit<Book, 'id' | 'dateAdded'> = {
