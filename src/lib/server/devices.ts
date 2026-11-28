@@ -16,6 +16,7 @@
 // peer without the key sees only ciphertext.
 import Hyperswarm from 'hyperswarm'
 import BlindPairing from 'blind-pairing'
+import Wakeup from 'protomux-wakeup'
 import crypto from 'hypercore-crypto'
 import b4a from 'b4a'
 import { format, parse } from './code.ts'
@@ -41,8 +42,6 @@ const ARRIVE = 60 * 1000
 // How long a joining device waits to be let in, while the other device's
 // user decides.
 const LET_IN = 3 * 60 * 1000
-// How often a joining device looks for the other one again while it waits.
-const REFIND = 3000
 
 const namePath = (key: string) => `/devices/${key}.json`
 
@@ -63,8 +62,12 @@ export default class Devices {
 	_member: any = null
 	_expiry: ReturnType<typeof setTimeout> | null = null
 	_topic: Uint8Array | null = null
-	// The swarm's search for the library's other devices, while sharing.
-	_discovery: any = null
+	// Tells the library's devices about each other's writers over every
+	// connection, as Autopass does: shared by every drive this device opens, so
+	// a connection made while pairing carries the library it joins.
+	wakeup: any
+	// The code on show has let a device in: anyone else typing it is ignored.
+	_used = false
 	_onupdate: () => void
 
 	// How long a join waits to be let in.
@@ -75,6 +78,7 @@ export default class Devices {
 		this.letIn = opts.letIn ?? LET_IN
 		this.swarmOptions = opts.swarm ?? {}
 		this._onupdate = () => this._download()
+		this.wakeup = new Wakeup()
 	}
 
 	get db(): DB {
@@ -110,10 +114,15 @@ export default class Devices {
 			data: b4a.from(JSON.stringify(answer))
 		})
 
+		// On the library's topic before anyone types the code, as Autopass is, so
+		// the device let in finds this one at once.
+		this._share()
+		this._used = false
 		this._pairing()
 		this._member = this.pairing.addMember({
 			discoveryKey,
 			onadd: async (candidate: any) => {
+				if (this._used) return
 				candidate.open(publicKey)
 				const asked = request(candidate.userData)
 				if (asked === null) return candidate.deny()
@@ -124,13 +133,12 @@ export default class Devices {
 				await this.db.addWriter(b4a.from(asked.writer, 'hex'))
 				await this._rename(asked.writer, asked.name)
 				candidate.confirm({ key, additional })
-				this._share()
 				console.log('[devices] let in', asked.name)
-				// The new device looks for this one as soon as it has the answer,
-				// maybe before this one's announced: look again a few times.
-				for (const ms of [3000, 10000, 30000]) setTimeout(() => this._refind(), ms)
-				// Once the answer is on its way: it goes out after this returns.
-				setTimeout(() => this.close(), 2000)
+				// One device per code. The code stays open until it expires or the
+				// user is done, so the connection it made keeps carrying the
+				// library to the new device.
+				this._used = true
+				this.code = null
 			}
 		})
 		this.code = code
@@ -243,6 +251,7 @@ export default class Devices {
 		this._unshare()
 		if (this.pairing) await this.pairing.close()
 		if (this.swarm) await this.swarm.destroy()
+		this.wakeup.destroy()
 	}
 
 	// Until the drive's first op has come from the device that made it, and
@@ -251,14 +260,7 @@ export default class Devices {
 	// fails ("Not writable"), as a join with books of its own did.
 	async _arrived(): Promise<void> {
 		const end = Date.now() + ARRIVE
-		let refound = Date.now()
 		while (!(await this._before(end, this._ready()))) {
-			if (Date.now() - refound > REFIND) {
-				// Not found each other yet: the other device may have announced
-				// after this one last looked.
-				refound = Date.now()
-				this._refind()
-			}
 			await this._before(end, this.db.update())
 			await sleep(100)
 		}
@@ -284,12 +286,6 @@ export default class Devices {
 		}
 	}
 
-	// Look for the library's other devices again now, rather than at the
-	// swarm's next refresh, minutes away.
-	_refind(): void {
-		if (this._discovery !== null) this._discovery.refresh({ server: true, client: true }).catch(noop)
-	}
-
 	async _name(key: string): Promise<string> {
 		const data = await this.db.get(namePath(key))
 		return data ? JSON.parse(b4a.toString(data)).name : 'Unnamed device'
@@ -311,6 +307,7 @@ export default class Devices {
 				// thrown.
 				conn.on('error', noop)
 				this.app.store!.replicate(conn)
+				this.wakeup.addStream(conn)
 			})
 		}
 		return this.swarm
@@ -327,7 +324,7 @@ export default class Devices {
 		if (this._topic !== null && b4a.equals(this._topic, topic)) return
 		this._unshare()
 		this._topic = topic
-		this._discovery = this._swarm().join(topic)
+		this._swarm().join(topic)
 		this.db.auto.on('update', this._onupdate)
 		this._download()
 	}
@@ -336,7 +333,6 @@ export default class Devices {
 		if (this._topic === null) return
 		this.swarm.leave(this._topic)
 		this._topic = null
-		this._discovery = null
 		this.db.auto.off('update', this._onupdate)
 	}
 

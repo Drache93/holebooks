@@ -176,6 +176,31 @@ test('a device the user denies is kept out, and gets nothing', { timeout: 60_000
 	await phone.close()
 })
 
+test('a code is on the library’s topic before anyone types it, and lets in one device', { timeout: 60_000 }, async () => {
+	const phone = await device()
+	const laptop = await device()
+	const tablet = await device()
+	tablet.devices.letIn = 5000
+
+	const code = await phone.devices.open('Phone')
+	// As Autopass does: the device let in finds this one on the library's
+	// topic at once, over the connection pairing made.
+	expect(phone.devices.swarm.status(phone.db!.discoveryKey)).not.toBe(null)
+	const joined = laptop.devices.join(code, 'Laptop')
+	await eventually(async () => phone.devices.asking !== null)
+	phone.devices.allow()
+	expect(await joined).toBe(true)
+	expect(phone.devices.code, 'the code is used up').toBe(null)
+
+	await expect(tablet.devices.join(code, 'Tablet')).rejects.toThrow('NOT_LET_IN')
+	expect(phone.devices.asking).toBe(null)
+	expect(await phone.devices.list()).toHaveLength(2)
+
+	await tablet.close()
+	await laptop.close()
+	await phone.close()
+})
+
 test('a cover added on one device shows on the other', { timeout: 60_000 }, async () => {
 	const phone = await device()
 	const laptop = await device()

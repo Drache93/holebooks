@@ -55,6 +55,14 @@ declare module 'blind-pairing' {
 	export = BlindPairing
 }
 
+declare module 'protomux-wakeup' {
+	class Wakeup {
+		addStream(stream: unknown): void
+		destroy(): void
+	}
+	export = Wakeup
+}
+
 declare module 'hypercore-crypto' {
 	const crypto: {
 		randomBytes(n: number): Uint8Array

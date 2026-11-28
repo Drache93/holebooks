@@ -87,6 +87,7 @@
     "hyperschema": "^1.26.2",
     "hyperswarm": "^4.17.2",
     "localdrive": "^2.2.2",
+    "protomux-wakeup": "^2.9.3",
     "ready-resource": "^1.2.0"
   },
   "overrides": {
